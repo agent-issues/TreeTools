@@ -93,7 +93,7 @@ May crash if improper input is specified.
 
 \item \code{KeepTipPostorder()}: Faster version with no checks.
 Does not retain labels or edge weights.
-Edges must be listed in postorder.
+Edges must be listed in postorder, and are returned in \code{\link[=Postorder]{Postorder()}}.
 May crash if improper input is specified.
 
 }}

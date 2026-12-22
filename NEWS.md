@@ -28,6 +28,16 @@
   or crashes R. Versions 1.7.0 to 2.5.0 are affected.
   The error was in the C++ header `keep_tip.h`; packages that use this header
   will benefit on recompiling.
+- `KeepTipPreorder()` and `KeepTipPostorder()` remove edge lengths and node
+  labels, as documented; previously, those of the original tree were left in
+  place, and did not match the edges and nodes of the reduced tree.
+- `KeepTipPostorder()` returns edges in postorder. In versions 1.7.0 to 2.5.0,
+  its output was marked as being in postorder when it was not, which could cause
+  `as.Splits()` to return incorrect splits or crash R.  It also occasionally
+  returned an invalid tree if the original tree was unrooted.
+  `DropTip()`, `KeepTip()` and `KeepTipPreorder()` were not affected.
+- `Subtree()` retains edge lengths; previously, it discarded them unless `node`
+  was the root.
 
 ## Bug fixes
 

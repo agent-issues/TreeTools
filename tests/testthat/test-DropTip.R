@@ -251,6 +251,61 @@ test_that("KeepTipPreorder()/Postorder()", {
                post)
 })
 
+test_that("KeepTipPreorder()/Postorder() discard lengths and node labels", {
+  pre <- Preorder(BalancedTree(9))
+  pre[["edge.length"]] <- seq_len(16)
+  pre[["node.label"]] <- paste("Node", 1:8)
+  keep <- !tabulate(7, 9)
+  for (kept in list(KeepTipPreorder(pre, keep),
+                    KeepTipPostorder(Postorder(pre), keep))) {
+    expect_null(kept[["edge.length"]])
+    expect_null(kept[["node.label"]])
+  }
+})
+
+test_that("KeepTipPostorder() returns valid trees in postorder", {
+  trees <- list(
+    rooted = BalancedTree(7),
+    pectinate = PectinateTree(7),
+    unrooted = UnrootTree(BalancedTree(7)),
+    unrootedPectinate = UnrootTree(PectinateTree(7)),
+    polytomy = CollapseNode(BalancedTree(7), c(10, 12)),
+    rootPolytomy = UnrootTree(CollapseNode(BalancedTree(7), 10)),
+    # Several leaves on each branch from an unrooted root
+    regression = read.tree(
+      text = "(t1, ((t2, t3), (t4, t5)), ((t6, t7), ((t8, t9), (t10, t11))));")
+  )
+  for (name in names(trees)) {
+    tree <- trees[[name]]
+    nTip <- NTip(tree)
+    post <- Postorder(tree)
+    selections <- as.matrix(expand.grid(rep(list(c(TRUE, FALSE)), nTip)))
+    nKept <- rowSums(selections)
+    selections <- selections[nKept > 1 & nKept < nTip, ]
+    
+    ok <- apply(selections, 1, function(keep) {
+      kept <- KeepTipPostorder(post, unname(keep))
+      expected <- KeepTip(tree, unname(keep))
+      parent <- kept[["edge"]][, 1]
+      child <- kept[["edge"]][, 2]
+      # Each edge must follow all of its descendants
+      edgeAbove <- match(parent, child, nomatch = length(child) + 1L)
+      identical(attr(kept, "order"), "postorder") &&
+        all(edgeAbove > seq_along(child)) &&
+        # Unrooted trees may be drawn from a different node
+        kept[["Nnode"]] == expected[["Nnode"]] &&
+        setequal(kept[["edge"]][, 2], expected[["edge"]][, 2]) &&
+        all(as.Splits(kept) %in% as.Splits(expected))
+    })
+    expect_true(all(ok), info = name)
+  }
+  
+  # Contained a trivial split in 2.5.0
+  keep <- 1:6 != 2
+  expect_equal(as.Splits(KeepTipPostorder(Postorder(BalancedTree(6)), keep)),
+               as.Splits(KeepTip(BalancedTree(6), keep)), ignore_attr = TRUE)
+})
+
 test_that("DropTip.list / KeepTip.list error on non-phylo elements", {
   bad_list <- list(list(a = 1), list(b = 2))
   expect_error(DropTip(bad_list, "x"), "not all elements inherit")
