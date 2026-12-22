@@ -5,6 +5,11 @@
 - Subsetting a `phyDat` object (`dataset[taxa, characters]`) now retains
   character weights, such as those set using `Reweight()`; previously, each
   character's weight was silently reset to 1.
+## Fixes
+
+- `!`, `&`, `|` and `xor()` no longer fail on Windows and macOS with "Cannot
+  represent object this large in 16-bit register" when given `Splits` objects
+  that occupy more than 32 kB, such as all splits in a tree of 514 leaves.
 
 ## Performance
 
