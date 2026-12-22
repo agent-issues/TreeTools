@@ -1,5 +1,19 @@
 # TreeTools 2.5.0.9001 (development) #
 
+## Corrected edge lengths when rooting trees
+
+- `RootTree()` and `root_on_node()` returned incorrect **edge lengths** when
+  moving the root of a tree that was already rooted; `RootOnNode()` did so
+  whenever it moved the root. **Results that used the edge lengths of trees
+  rooted with these functions should be recalculated.**
+  - Affected versions: `RootTree()`, 1.7.0 (when it gained support for edge
+    lengths) to 2.5.0; `RootOnNode()`, all versions up to 2.5.0.
+  - Only edge lengths were wrong. Topologies were correct, and `RootTree()`
+    gave correct lengths for trees that were unrooted.
+  - Path lengths between leaves no longer change when a tree is rooted. The
+    new root is placed at the outgroup end of the edge that leads to it.
+- `RootOnNode()` no longer deletes the last leaf of a tree when unrooting on it.
+
 ## Bug fixes
 
 - `RootTree()`, `RootOnNode()`, `Preorder()`, `Postorder()`, `Cladewise()`,

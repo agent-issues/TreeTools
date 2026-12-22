@@ -190,6 +190,14 @@ namespace TreeTools {
       }
       Rcpp::NumericVector new_weight(new_edges);
       std::copy(old_weight.begin(), old_weight.end(), new_weight.begin());
+      if (reuse_root && !unchanged) {
+        // The edges either side of the old root become a single edge.
+        // The spare edge now joins the new root to the outgroup, and so has
+        // length zero, as it does when a new root node is added.
+        const intx spare_edge = root_edges[above == root_edges[0] ? 1 : 0];
+        new_weight[above] += new_weight[spare_edge];
+        new_weight[spare_edge] = 0;
+      }
       auto result = preorder_weighted_pair(new_parent, new_child, new_weight);
       ret["edge"] = result.first;
       ret["edge.length"] = result.second;
@@ -324,6 +332,9 @@ namespace TreeTools {
       new_child[root_edges[spare_edge]] = outgroup;
       
       if (weighted) {
+        // The edges either side of the old root become a single edge.
+        weight[invert_next] += weight[root_edges[spare_edge]];
+        weight[root_edges[spare_edge]] = 0;
         std::tie(edge, weight) = preorder_weighted_pair(new_parent, new_child, weight);
         ret["edge"] = edge;
         ret["edge.length"] = weight;
