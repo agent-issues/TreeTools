@@ -249,7 +249,6 @@ AddTip <- function(tree,
 #' # Restore original plotting parameters
 #' par(oldPar)
 #'
-#' @importFrom ape is.rooted
 #' @export
 AddTipEverywhere <- function(tree, label = "New tip", includeRoot = FALSE) {
   nTip <- NTip(tree)
