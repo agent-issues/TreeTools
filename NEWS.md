@@ -1,4 +1,4 @@
-# TreeTools 2.5.0.9003 (development) #
+# TreeTools 2.5.0.9004 (development) #
 
 ## Bug fixes
 
@@ -10,6 +10,8 @@
 - `CompatibleSplits()` no longer reports certain compatible splits as
   incompatible where the number of leaves exceeds eight and is not a multiple of
   eight. Splits obtained directly from two trees were not affected.
+- Correct documentation of `PolarizeSplits()`: `pole` is included in, not
+  excluded from, each split.
 
 ## Performance
 
