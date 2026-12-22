@@ -66,6 +66,24 @@ test_that("Subsplit() handles a single leaf", {
   expect_length(Subsplit(splits, "c"), 0)
 })
 
+test_that("CompatibleSplits() always returns a matrix", {
+  splits <- as.Splits(BalancedTree(8))
+  splits2 <- as.Splits(PectinateTree(8))
+  full <- CompatibleSplits(splits, splits2)
+  one <- splits[[2]]
+  one2 <- splits2[[2]]
+  none <- splits - splits
+
+  expect_equal(CompatibleSplits(one, splits2), full[2, , drop = FALSE])
+  expect_equal(CompatibleSplits(splits, one2), full[, 2, drop = FALSE])
+  expect_equal(CompatibleSplits(one, one2), full[2, 2, drop = FALSE])
+  expect_equal(dim(CompatibleSplits(none, splits2)), c(0, 5))
+  expect_equal(dim(CompatibleSplits(splits, none)), c(5, 0))
+  expect_equal(dim(CompatibleSplits(one, none)), c(1, 0))
+  expect_equal(CompatibleSplits(unname(one), unname(splits2)),
+               unname(full[2, , drop = FALSE]))
+})
+
 test_that("Bitwise logic works", {
   splits <- as.Splits(BalancedTree(8))
   splits2 <- as.Splits(PectinateTree(8))

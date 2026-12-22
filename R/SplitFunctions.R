@@ -90,7 +90,7 @@ WithoutTrivialSplits <- function(splits, nTip = attr(splits, "nTip")) {
 #' @param splits2 A second `Splits` object.
 #'
 #' @return `CompatibleSplits` returns a logical matrix specifying whether each
-#' split in `splits` is compatible with each split in `splits2`.
+#' split in `splits` (rows) is compatible with each split in `splits2` (columns).
 #'
 #' @examples
 #' splits <- as.Splits(BalancedTree(8))
@@ -107,8 +107,16 @@ CompatibleSplits <- function(splits, splits2) {
   splits <- as.Splits(splits)
   nTip <- attr(splits, "nTip")
   splits2 <- as.Splits(splits2, splits)
-  apply(splits2, 1, function(split)
+  ret <- apply(splits2, 1, function(split)
     apply(splits, 1, .CompatibleSplit, split, nTip))
+  
+  # `apply()` drops dimensions if `splits` contains fewer than two splits
+  names1 <- names(splits)
+  names2 <- names(splits2)
+  matrix(as.logical(ret), length(splits), length(splits2),
+         dimnames = if (!is.null(names1) || !is.null(names2)) {
+           list(names1, names2)
+         })
 }
 
 #' @param a,b [Raw][raw] representations of splits, from a row of a `Splits`
