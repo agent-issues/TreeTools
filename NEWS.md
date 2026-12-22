@@ -59,6 +59,7 @@
   when a taxon is listed again after all its characters have been read, and use
   its first entry.  Previously, later entries were dropped silently, or, if the
   first taxon was repeated, every other taxon was padded with missing entries.
+
 ## Performance
 
 - `RootTree()` is up to twice as fast when rooting on a single leaf, and over
