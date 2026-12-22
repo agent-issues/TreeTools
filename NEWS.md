@@ -1,35 +1,19 @@
-# TreeTools 2.5.0.9001 (development) #
+# TreeTools 2.5.0.9004 (development) #
 
-## Bug fixes
+## Fixes
 
 - Subsetting a `phyDat` object (`dataset[taxa, characters]`) now retains
   character weights, such as those set using `Reweight()`; previously, each
   character's weight was silently reset to 1.
-## Fixes
-
 - `!`, `&`, `|` and `xor()` no longer fail on Windows and macOS with "Cannot
   represent object this large in 16-bit register" when given `Splits` objects
   that occupy more than 32 kB, such as all splits in a tree of 514 leaves.
-- `RootTree()`, `RootOnNode()`, `Preorder()`, `Postorder()`, `EdgeAncestry()`
-  and functions that depend on them now give an error, rather than looping
-  forever or crashing, if the edges of `tree` do not form a tree.
 - `RootTree()`, `RootOnNode()`, `Preorder()`, `Postorder()`, `Cladewise()`,
   `Pruningwise()`, `ApePostorder()`, `EdgeAncestry()` and functions that depend
   on them now give an error, rather than looping forever or crashing, if the
   edges of `tree` do not form a tree.
   Trees returned by `ape::unroot()` are affected if its input is in the order
   returned by `Preorder()`; use `UnrootTree()` instead.
-
-## C++ API
-
-- `root_binary()`, `root_on_node()`, `preorder_edges_and_nodes()`,
-  `preorder_weighted_pair()` and `postorder_order()` throw an exception if edges
-  do not form a tree. Packages that use these headers will benefit on
-  recompiling.
-# TreeTools 2.5.0.9004 (development) #
-
-## Bug fixes
-
 - `Subsplit()` retains leaf labels and split names when `splits` contains a
   single split, and returns an object of the correct dimensions when `tips`
   specifies a single leaf.
@@ -40,6 +24,12 @@
   eight. Splits obtained directly from two trees were not affected.
 - Correct documentation of `PolarizeSplits()`: `pole` is included in, not
   excluded from, each split.
+- `MatrixToPhyDat()` uses the row names of `tokens` as leaf labels even if the
+  row names themselves bear names, as when they are obtained using `unlist()`.
+- `ReadCharacters()`, `ReadTntCharacters()` and their `phyDat` equivalents warn
+  when a taxon is listed again after all its characters have been read, and use
+  its first entry.  Previously, later entries were dropped silently, or, if the
+  first taxon was repeated, every other taxon was padded with missing entries.
 
 ## Performance
 
@@ -50,15 +40,12 @@
   A new `SplitList(const Rbyte*, int32, int32)` constructor accepts a raw
   pointer, signalled by `TREETOOLS_SPLITLIST_RAW_CTOR`.
 
-## Fixes
+## C++ API
 
-- `MatrixToPhyDat()` uses the row names of `tokens` as leaf labels even if the
-  row names themselves bear names, as when they are obtained using `unlist()`.
-
-- `ReadCharacters()`, `ReadTntCharacters()` and their `phyDat` equivalents warn
-  when a taxon is listed again after all its characters have been read, and use
-  its first entry.  Previously, later entries were dropped silently, or, if the
-  first taxon was repeated, every other taxon was padded with missing entries.
+- `root_binary()`, `root_on_node()`, `preorder_edges_and_nodes()`,
+  `preorder_weighted_pair()` and `postorder_order()` throw an exception if edges
+  do not form a tree. Packages that use these headers will benefit on
+  recompiling.
 
 # TreeTools 2.5.0 (2026-10-16) #
 
