@@ -16,3 +16,19 @@ test_that("LongBranch() succeeds", {
   expect_equal(LongBranch(c(evenLength, tree)),
                LongBranch(list(evenLength, tree)))
 })
+
+test_that("Patristic distances are summed correctly", {
+  set.seed(0)
+  Check <- function(tree) {
+    tree[["edge.length"]] <- runif(dim(tree[["edge"]])[[1]])
+    expect_equal(.PatristicSums(tree), colSums(ape::cophenetic.phylo(tree)))
+  }
+  for (nTip in c(2, 3, 5, 20, 100)) {
+    Check(BalancedTree(nTip))
+    Check(PectinateTree(nTip))
+    Check(StarTree(nTip))
+    Check(Postorder(BalancedTree(nTip)))
+  }
+  Check(UnrootTree(BalancedTree(20)))
+  Check(CollapseNode(BalancedTree(20), 24:27))
+})

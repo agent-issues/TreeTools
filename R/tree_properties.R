@@ -67,10 +67,9 @@ NodeDepth.list <- function(x, shortest = FALSE, includeTips = TRUE) {
 #' @export
 NodeDepth.multiPhylo <- NodeDepth.list
 
-#' @importFrom ape is.rooted
 #' @export
 NodeDepth.phylo <- function(x, shortest = FALSE, includeTips = TRUE) {
-  if (is.rooted(x)) {
+  if (TreeIsRooted(x)) {
     .NodeDepth.rooted(x[["edge"]], shortest, includeTips)
   } else {
     NodeDepth(x[["edge"]], shortest, includeTips)

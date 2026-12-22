@@ -13,6 +13,10 @@
 - `RootTree()`, `RootOnNode()`, `Preorder()`, `Postorder()`, `EdgeAncestry()`
   and functions that depend on them now give an error, rather than looping
   forever or crashing, if the edges of `tree` do not form a tree.
+- `RootTree()`, `RootOnNode()`, `Preorder()`, `Postorder()`, `Cladewise()`,
+  `Pruningwise()`, `ApePostorder()`, `EdgeAncestry()` and functions that depend
+  on them now give an error, rather than looping forever or crashing, if the
+  edges of `tree` do not form a tree.
   Trees returned by `ape::unroot()` are affected if its input is in the order
   returned by `Preorder()`; use `UnrootTree()` instead.
 
@@ -39,6 +43,8 @@
 
 ## Performance
 
+- `LongBranch()` runs in linear time, and no longer relies on
+  `ape::cophenetic.phylo()`.
 - `SplitList` construction (`inst/include/TreeTools/SplitList.h`) is ~3x
   faster for trees of 64+ leaves; downstream packages benefit on recompiling.
   A new `SplitList(const Rbyte*, int32, int32)` constructor accepts a raw

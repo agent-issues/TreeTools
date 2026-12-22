@@ -211,3 +211,27 @@ test_that("Postorder() fails cleanly if edges form a cycle", {
   expect_error(postorder_order(broken[["edge"]]), "edges form a cycle")
   expect_error(as.Splits(broken), "edges form a cycle")
 })
+
+test_that("Cladewise() and Pruningwise() reject edges that do not form a tree", {
+  broken <- BrokenTree(NULL)
+  expect_error(Cladewise(broken), "Invalid tree")
+  expect_error(Cladewise(broken[["edge"]], 9), "Invalid tree")
+  expect_error(ApePostorder(broken), "Invalid tree")
+  expect_error(Pruningwise(broken), "Invalid tree")
+
+  bal <- BalancedTree(9)[["edge"]]
+  Reorder <- function(edge, nEdge = 16) {
+    NeworderPhylo(9, edge[, 1], edge[, 2], nEdge, 1)
+  }
+  expect_error(Reorder(bal, 17), "`nEdge` must match")
+  bal[4, 2] <- 60L
+  expect_error(Reorder(bal), "vertices must be numbered")
+  bal[4, 2] <- 2L
+  expect_error(Reorder(bal), "vertex 2 has too many parents")
+  
+  # 12 -> 13 -> 12
+  cyclic <- BalancedTree(9)[["edge"]]
+  cyclic[cyclic[, 2] == 12, 2] <- 1L
+  cyclic[4, 2] <- 12L
+  expect_error(Reorder(cyclic), "edges form a cycle")
+})
