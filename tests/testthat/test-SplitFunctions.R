@@ -84,6 +84,32 @@ test_that("CompatibleSplits() always returns a matrix", {
                unname(full[2, , drop = FALSE]))
 })
 
+test_that("CompatibleSplits() is independent of split orientation", {
+  Expected <- function(a, b) {
+    a <- as.logical(a)
+    b <- as.logical(b)
+    ret <- matrix(NA, nrow(a), nrow(b),
+                  dimnames = list(rownames(a), rownames(b)))
+    for (i in seq_len(nrow(a))) for (j in seq_len(nrow(b))) {
+      ret[i, j] <- !all(table(factor(a[i, ], c(FALSE, TRUE)),
+                              factor(b[j, ], c(FALSE, TRUE))) > 0)
+    }
+    ret
+  }
+  # Include full bytes, and incomplete bytes of different lengths
+  for (nTip in c(7, 8, 9, 12, 15, 16, 17, 24, 31, 33)) {
+    bal <- as.Splits(BalancedTree(nTip))
+    pec <- as.Splits(PectinateTree(nTip))
+    expected <- Expected(bal, pec)
+    expect_true(any(expected))
+    expect_true(!all(expected))
+    expect_equal(CompatibleSplits(bal, pec), expected)
+    expect_equal(CompatibleSplits(!bal, pec), expected)
+    expect_equal(CompatibleSplits(bal, !pec), expected)
+    expect_equal(CompatibleSplits(!bal, !pec), expected)
+  }
+})
+
 test_that("Bitwise logic works", {
   splits <- as.Splits(BalancedTree(8))
   splits2 <- as.Splits(PectinateTree(8))

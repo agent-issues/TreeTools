@@ -128,7 +128,8 @@ CompatibleSplits <- function(splits, splits2) {
 #' @export
 .CompatibleSplit <- function(a, b, nTip) {
   rawMask <- if (nTip %% 8L) {
-    as.raw(c(2 ^ (nTip %% 8L) - 1L, rep.int(255L, nTip %/% 8)))
+    # Leaves are packed from the first byte, so the last is incomplete
+    as.raw(c(rep.int(255L, nTip %/% 8L), 2 ^ (nTip %% 8L) - 1L))
   } else {
     rep.int(as.raw(255), nTip %/% 8L)
   }

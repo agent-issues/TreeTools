@@ -1,4 +1,4 @@
-# TreeTools 2.5.0.9002 (development) #
+# TreeTools 2.5.0.9003 (development) #
 
 ## Bug fixes
 
@@ -7,6 +7,9 @@
   specifies a single leaf.
 - `CompatibleSplits()` returns a matrix, as documented, when `splits` contains
   fewer than two splits; previously, it returned a vector.
+- `CompatibleSplits()` no longer reports certain compatible splits as
+  incompatible where the number of leaves exceeds eight and is not a multiple of
+  eight. Splits obtained directly from two trees were not affected.
 
 ## Performance
 
