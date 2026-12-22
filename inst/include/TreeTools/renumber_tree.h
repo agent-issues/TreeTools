@@ -69,6 +69,36 @@ struct TreeData {
   }
 };
 
+// Kept out of line so that error handling doesn't slow the loops that check edges
+[[noreturn]] inline void stop_bad_vertex() {
+  Rcpp::stop("Invalid tree: vertices must be numbered from 1 to "
+             "(number of edges + 1)");
+}
+
+[[noreturn]] inline void stop_two_parents(const int32 child) {
+  Rcpp::stop("Invalid tree: vertex %d has more than one parent", child);
+}
+
+// Every edge must link numbered vertices, and no vertex may have two parents.
+// Together with check_connected(), this establishes that the edges form a tree.
+inline void check_edge(const TreeData& data, const int32 parent,
+                       const int32 child) {
+  if (parent < 1 || parent >= data.node_limit ||
+      child < 1 || child >= data.node_limit) {
+    stop_bad_vertex();
+  }
+  if (data.parent_of[child]) {
+    stop_two_parents(child);
+  }
+}
+
+// Edges that a traversal from the root doesn't reach must form a cycle.
+inline void check_connected(const TreeData& data, const int32 edges_visited) {
+  if (edges_visited != data.n_edge) {
+    Rcpp::stop("Invalid tree: not all edges are connected to the root");
+  }
+}
+
 struct Frame {
   int32 node;
   int32 parent_label;
@@ -195,6 +225,7 @@ inline Rcpp::IntegerMatrix preorder_unweighted_impl(
   for (int32 i = n_edge; i--; ) {
     const int32 child_i = child[i];
     const int32 parent_i = parent[i];
+    check_edge(data, parent_i, child_i);
     data.parent_of[child_i] = parent_i;
     ++data.n_children[parent_i];
   }
@@ -239,6 +270,7 @@ inline Rcpp::IntegerMatrix preorder_unweighted_impl(
   PreorderState state(data, n_tip, root_node, ret_edges);
   
   traverse_preorder<false>(state);
+  check_connected(data, state.next_edge);
   
   return ret_edges;
 }
@@ -262,6 +294,7 @@ inline std::pair<Rcpp::IntegerMatrix, Rcpp::NumericVector> preorder_weighted_imp
   for (int32 i = n_edge; i--; ) {
     const int32 child_i = child[i];
     const int32 parent_i = parent[i];
+    check_edge(data, parent_i, child_i);
     data.parent_of[child_i] = parent_i;
     ++data.n_children[parent_i];
     wt_above_storage[child_i] = weights[i];
@@ -309,6 +342,7 @@ inline std::pair<Rcpp::IntegerMatrix, Rcpp::NumericVector> preorder_weighted_imp
   PreorderState state(data, n_tip, root_node, ret_edges);
   
   traverse_preorder<true>(state, wt_above_storage.data(), &ret_weights);
+  check_connected(data, state.next_edge);
   
   return std::make_pair(ret_edges, ret_weights);
 }
@@ -391,13 +425,20 @@ inline std::pair<Rcpp::IntegerMatrix, Rcpp::NumericVector> preorder_weighted_pai
     int32* mc = missing_children.data();
     char*   m = matched.data();
     for (int32 i = 0; i < n_edge; ++i) {
-      ++mc[edge[i]];
+      const int32 parent = edge[i];
+      const int32 child = edge[i + n_edge];
+      if (parent < 1 || parent > node_limit ||
+          child < 1 || child > node_limit) {
+        stop_bad_vertex();
+      }
+      ++mc[parent];
     }
     
     int32 found = 0;
     Rcpp::IntegerVector ret(n_edge);
     
-    do {
+    while (found != n_edge) {
+      const int32 found_before = found;
       for (int32 i = n_edge; i--;) {
         if (!m[i] && !mc[edge[i + n_edge]]) {
           m[i] = true;
@@ -405,7 +446,10 @@ inline std::pair<Rcpp::IntegerMatrix, Rcpp::NumericVector> preorder_weighted_pai
           ret[found++] = i + 1;
         }
       }
-    } while (found != n_edge);
+      if (found == found_before) {
+        Rcpp::stop("Invalid tree: edges form a cycle");
+      }
+    }
     
     return ret;
   }

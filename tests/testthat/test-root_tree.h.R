@@ -137,3 +137,77 @@ test_that("Rooted trees report preorder accurately", {
   expect_preorder(root_on_node(weighted, rootNode))
   expect_preorder(root_on_node(weighted, deepNode))
 })
+
+# ape::unroot() (5.8-1 and earlier) treats trees in "preorder" as if they were in
+# postorder, and returns edges that do not form a tree. This is its output for
+# BalancedTree(9), hard-coded in case ape's behaviour changes: note the edge
+# from node 10 to itself.
+BrokenTree <- function(order = "preorder") {
+  structure(list(
+    edge = cbind(
+      c(10, 11, 12, 13, 13, 12, 11, 14, 14, 10, 10, 15, 15, 10, 16),
+      c(11, 12, 13,  1,  2,  3, 14,  4,  5, 10, 15,  6,  7, 16,  9)
+    ),
+    Nnode = 7L,
+    tip.label = paste0("t", 1:9)
+  ), class = "phylo", order = order)
+}
+
+test_that("Rooting fails cleanly if edges do not form a tree", {
+  broken <- BrokenTree()
+  storage.mode(broken[["edge"]]) <- "integer"
+  weighted <- broken
+  weighted[["edge.length"]] <- rep(1, 15)
+
+  expect_error(RootTree(broken, 1), "Invalid tree")
+  expect_error(RootTree(broken, c("t1", "t2")), "Invalid tree")
+  expect_error(RootTree(broken[["edge"]], 1), "Invalid tree")
+  expect_error(RootTree(weighted, 1), "Invalid tree")
+  expect_error(root_on_node(broken, 1), "Invalid tree")
+  expect_error(root_on_node(weighted, 1), "Invalid tree")
+  expect_error(root_binary(broken[["edge"]], 1), "must describe a binary tree")
+  expect_error(RootOnNode(broken, 12), "Invalid tree: no path")
+})
+
+test_that("Rooting fails cleanly if there is no path to the root", {
+  # Each vertex has a single parent, but 7 -> 8 -> 7 is a cycle
+  cyclic <- cbind(c(6L, 6L, 6L, 7L, 7L, 8L, 8L, 9L),
+                  c(1L, 2L, 9L, 3L, 8L, 7L, 4L, 5L))
+  expect_error(root_binary(cyclic, 3), "no path from `outgroup` to root")
+  expect_error(root_on_node(list(edge = cyclic, Nnode = 4L), 3),
+               "not all edges are connected to the root")
+  expect_error(root_on_node(list(edge = cyclic, Nnode = 4L,
+                                 edge.length = rep(1, 8)), 3),
+               "not all edges are connected to the root")
+
+  # `Nnode` misreports the position of the root node
+  bal <- BalancedTree(9)
+  bal[["Nnode"]] <- 3L
+  expect_error(root_on_node(bal, 1), "no path from `outgroup` to root")
+})
+
+test_that("Vertices with invalid numbers are rejected", {
+  Damage <- function(row, col, value) {
+    edge <- BalancedTree(9)[["edge"]]
+    edge[row, col] <- as.integer(value)
+    edge
+  }
+  for (edge in list(Damage(4, 2, -5), Damage(4, 2, 0), Damage(4, 2, 60),
+                    Damage(4, 1, 60), Damage(4, 1, -5), Damage(4, 1, NA))) {
+    expect_error(Preorder(edge), "Invalid tree: vertices must be numbered")
+    expect_error(RenumberTree(edge[, 1], edge[, 2], rep(1, 16)),
+                 "Invalid tree: vertices must be numbered")
+    expect_error(postorder_order(edge),
+                 "Invalid tree: vertices must be numbered")
+    expect_error(root_binary(edge, 1), "must describe a binary tree")
+  }
+  expect_error(Preorder(Damage(4, 2, 2)), "vertex 2 has more than one parent")
+})
+
+test_that("Postorder() fails cleanly if edges form a cycle", {
+  broken <- BrokenTree(NULL)
+  expect_error(Postorder(broken), "Invalid tree")
+  storage.mode(broken[["edge"]]) <- "integer"
+  expect_error(postorder_order(broken[["edge"]]), "edges form a cycle")
+  expect_error(as.Splits(broken), "edges form a cycle")
+})

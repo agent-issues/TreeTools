@@ -18,6 +18,17 @@ namespace TreeTools {
     const Rcpp::IntegerVector& child,
     const Rcpp::DoubleVector& weights);
 
+  // Follow edges rootwards from edge `i`; stop if they don't lead to the root.
+  // `steps_left` starts at the number of edges: no path visits an edge twice.
+  inline void step_rootwards(intx& i, intx& steps_left,
+                             const std::unique_ptr<intx[]>& edge_above,
+                             const Rcpp::IntegerMatrix& edge) {
+    if (!steps_left--) {
+      Rcpp::stop("Invalid tree: no path from `outgroup` to root");
+    }
+    i = edge_above[edge(i, 0)];
+  }
+
   // edge must be BINARY
   // edge must be in preorder
   // 
@@ -55,6 +66,11 @@ namespace TreeTools {
 
     for (intx i = n_edge; i--; ) {
 
+      if (edge(i, 0) < 1 || edge(i, 0) > max_node ||
+          edge(i, 1) < 1 || edge(i, 1) > max_node) {
+        Rcpp::stop("`edge` must describe a binary tree with vertices numbered "
+                   "consecutively from 1");
+      }
       edge_above[edge(i, 1)] = i;
 
       if (edge(i, 0) == root_node) {
@@ -68,13 +84,14 @@ namespace TreeTools {
 
     Rcpp::IntegerMatrix ret = Rcpp::clone(edge);
     intx invert_next = edge_above[outgroup];
+    intx steps_left = n_edge;
 
     // We'll later add an edge from the now-unallocated root node to the outgroup.
     ret(invert_next, 0) = root_node;
     ret(invert_next, 1) = edge(invert_next, 0);
 
     do {
-      invert_next = edge_above[edge(invert_next, 0)];
+      step_rootwards(invert_next, steps_left, edge_above, edge);
       ret(invert_next, 0) = edge(invert_next, 1);
       ret(invert_next, 1) = edge(invert_next, 0);
     } while (edge(invert_next, 0) != root_node);
@@ -160,6 +177,7 @@ namespace TreeTools {
     }
 
     intx invert_next = edge_above[outgroup];
+    intx steps_left = n_edge;
     
     
     if (root_edges_found == 2) { // Root node is vapour, and can be repurposed
@@ -183,7 +201,7 @@ namespace TreeTools {
       new_child[invert_next] = edge(invert_next, 0);
       
       do {
-        invert_next = edge_above[edge(invert_next, 0)];
+        step_rootwards(invert_next, steps_left, edge_above, edge);
         new_parent[invert_next] = edge(invert_next, 1);
         new_child[invert_next] = edge(invert_next, 0);
       } while (edge(invert_next, 0) != root_node);
@@ -214,7 +232,7 @@ namespace TreeTools {
       new_child[invert_next] = edge(invert_next, 0);
 
       while (edge(invert_next, 0) != root_node) {
-        invert_next = edge_above[edge(invert_next, 0)];
+        step_rootwards(invert_next, steps_left, edge_above, edge);
         new_parent[invert_next] = edge(invert_next, 1);
         new_child[invert_next] = edge(invert_next, 0);
       }

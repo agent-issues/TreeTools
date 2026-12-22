@@ -1,4 +1,19 @@
-# TreeTools 2.5.0.9000 (development) #
+# TreeTools 2.5.0.9001 (development) #
+
+## Bug fixes
+
+- `RootTree()`, `RootOnNode()`, `Preorder()`, `Postorder()`, `EdgeAncestry()`
+  and functions that depend on them now give an error, rather than looping
+  forever or crashing, if the edges of `tree` do not form a tree.
+  Trees returned by `ape::unroot()` are affected if its input is in the order
+  returned by `Preorder()`; use `UnrootTree()` instead.
+
+## C++ API
+
+- `root_binary()`, `root_on_node()`, `preorder_edges_and_nodes()`,
+  `preorder_weighted_pair()` and `postorder_order()` throw an exception if edges
+  do not form a tree. Packages that use these headers will benefit on
+  recompiling.
 
 ## Performance
 
