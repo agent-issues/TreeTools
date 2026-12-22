@@ -25,6 +25,8 @@
 #' @return `RootTree()` returns a tree of class `phylo`, rooted on the smallest
 #' clade that contains the specified tips, with edges and nodes numbered in
 #' preorder. Node labels are not retained.
+#' If the tree has edge lengths, path lengths between leaves are unchanged:
+#' the new root is placed at the outgroup end of the edge that leads to it.
 #'
 #' @examples
 #' tree <- PectinateTree(8)
@@ -72,8 +74,16 @@ RootTree.phylo <- function(tree, outgroupTips, fallback = NULL) {
   }
   tipLabels <- tree[["tip.label"]]
   outgroupTips <- .MatchTips(outgroupTips, tipLabels)
+  nTip <- length(tipLabels)
+  if (length(outgroupTips) == 1L
+      && nTip > 2L
+      && isTRUE(outgroupTips > 0 && outgroupTips <= nTip)
+      && is.null(tree[["node.label"]])
+      && is.null(attr(tree, "suborder"))) {
+    # root_on_node() will put edges into preorder
+    return(root_on_node(tree, outgroupTips))
+  }
   tree <- Preorder(tree)
-  nTip <- NTip(tree)
   if (length(outgroupTips) == 0) {
     stop("No outgroup tips selected")
   } else if (length(outgroupTips) == 1L) {
@@ -81,14 +91,12 @@ RootTree.phylo <- function(tree, outgroupTips, fallback = NULL) {
   } else if (length(outgroupTips) == nTip - 1L) {
     outgroup <- setdiff(seq_len(nTip), outgroupTips)
   } else {
-    ancestryTable <- .AncestorTable(tree, outgroupTips)
-    lineage <- ancestryTable[1, ]
-    lca <- max(lineage[ancestryTable[2, ] == length(outgroupTips)])
-    nTip <- length(tipLabels)
+    ancestor <- outgroup_ancestor(tree[["edge"]], outgroupTips)
+    lca <- ancestor[[1]]
     rootNode <- nTip + 1L
     if (lca == rootNode) {
       if (tree[["Nnode"]] > 2L) {
-        lca <- lineage[lineage - c(lineage[-1], 0) != -1][[1]] + 1L
+        lca <- ancestor[[2]]
         if (lca > rootNode + nTip - 2L) {
           if (is.null(fallback) || length(fallback) == 0) {
             return(tree)
@@ -112,51 +120,6 @@ RootTree.phylo <- function(tree, outgroupTips, fallback = NULL) {
   root_on_node(tree, outgroup)
 }
 
-.AllAncestors <- function(edge) {
-  edge <- Preorder(edge)
-  parents <- edge[, 1]
-  child <- edge[, 2]
-  nEdge <- length(child)
-  res <- vector("list", max(parents))
-  for (i in seq_len(nEdge)) {
-    pa <- parents[i]
-    res[[child[i]]] <- c(pa, res[[pa]])
-  }
-
-  # Return:
-  res
-}
-
-.AncestorTable <- function(tree, outgroupTips) {
-  edge <- tree[["edge"]]
-  parent <- edge[, 1]
-  child <- edge[, 2]
-  nVert <- max(parent)
-  parentOf <- `length<-`(integer(), nVert)
-  parentOf[child] <- parent
-  
-  counts <- integer(nVert)
-  i <- outgroupTips
-  steps <- 0L
-  while (length(i)) {
-    if (steps > nVert) {
-      stop("Invalid tree: edges form a cycle")
-    }
-    steps <- steps + 1L
-    i <- parentOf[i]
-    i <- i[!is.na(i)]
-    for (j in i) {
-      counts[j] <- counts[j] + 1L
-    }
-  }
-  
-  counted <- counts > 0
-  
-  # Return:
-  rbind(node = which(counted),
-        count = counts[counted])
-}
-
 #' @export
 RootTree.matrix <- function(tree, outgroupTips, fallback = NULL) {
   tree <- Preorder(tree)
@@ -170,14 +133,12 @@ RootTree.matrix <- function(tree, outgroupTips, fallback = NULL) {
   if (length(outgroupTips) == 1L) {
     outgroup <- outgroupTips
   } else {
-    ancestry <- unlist(.AllAncestors(tree)[outgroupTips])
-    ancestryTable <- tabulate(ancestry)
-    lca <- max(which(ancestryTable == length(outgroupTips)))
+    ancestor <- outgroup_ancestor(tree, outgroupTips)
+    lca <- ancestor[[1]]
     
     if (lca == rootNode) {
       if (nNode > 2L) {
-        lineage <- which(as.logical(ancestryTable))
-        lca <- lineage[lineage - c(lineage[-1], 0) != -1][1] + 1L
+        lca <- ancestor[[2]]
       } else {
         return(tree)
       }
@@ -185,7 +146,8 @@ RootTree.matrix <- function(tree, outgroupTips, fallback = NULL) {
     outgroup <- lca
   }
 
-  root_on_node(list(edge = tree, Nnode = nNode), outgroup)[["edge"]]
+  root_on_node(structure(list(edge = tree, Nnode = nNode), order = "preorder"),
+               outgroup)[["edge"]]
 }
 
 #' @export
@@ -224,6 +186,8 @@ RootOnNode.phylo <- function(tree, node, resolveRoot = FALSE) {
   edge <- tree[["edge"]]
   parent <- edge[, 1]
   child <- edge[, 2]
+  weight <- tree[["edge.length"]]
+  hasWeight <- !is.null(weight)
   nodeParentEdge <- child == node
   rootEdges <- !parent %fin% child
   rootNode <- parent[rootEdges][1]
@@ -238,10 +202,15 @@ RootOnNode.phylo <- function(tree, node, resolveRoot = FALSE) {
       rootChildren <- child[rootEdges]
       if (node %fin% rootChildren) {
         if (!resolveRoot) {
-          if (node < NTip(tree)) {
+          if (node <= NTip(tree)) {
             node <- rootChildren[rootChildren != node]
           }
           deletedEdge  <- child == node
+          if (hasWeight) {
+            # The edges either side of the old root become a single edge
+            weight[rootEdges] <- sum(weight[rootEdges])
+            weight <- weight[!deletedEdge]
+          }
           parent[parent == node] <- parent[deletedEdge]
           parent <- parent[!deletedEdge]
           child <- child[!deletedEdge]
@@ -253,6 +222,11 @@ RootOnNode.phylo <- function(tree, node, resolveRoot = FALSE) {
       } else {
         spareRoot <- rootChildren == min(rootChildren) # Hit tip if present
         parent[rootEdges][!spareRoot] <- rootChildren[spareRoot]
+        if (hasWeight) {
+          # The edges either side of the old root become a single edge.
+          # The other is deleted, or joins `node` to the new root.
+          weight[rootEdges] <- ifelse(spareRoot, 0, sum(weight[rootEdges]))
+        }
 
         inverters <- ancestorEdges | rootEdges
         if (!ancestorEdges[rootEdges][!spareRoot]) {
@@ -270,6 +244,9 @@ RootOnNode.phylo <- function(tree, node, resolveRoot = FALSE) {
           parent <- parent[-deletedEdge]
           child <- child[-deletedEdge]
           inverters <- inverters[-deletedEdge]
+          if (hasWeight) {
+            weight <- weight[-deletedEdge]
+          }
 
           parent[parent > rootNode] <- parent[parent > rootNode] - 1L
           child[child > rootNode] <- child[child > rootNode] - 1L
@@ -280,18 +257,31 @@ RootOnNode.phylo <- function(tree, node, resolveRoot = FALSE) {
     } else {
       if (resolveRoot) {
         inverters <- c(EdgeAncestry(which(nodeParentEdge), parent, child), FALSE)
+        splitEdge <- which(nodeParentEdge)
         newNode <- max(parent) + 1L
+        child <- c(child, parent[[splitEdge]])
         parent <- c(parent, newNode)
-        child <- c(child, parent[nodeParentEdge])
-        parent[nodeParentEdge] <- newNode
+        parent[[splitEdge]] <- newNode
+        if (hasWeight) {
+          # The new root is at the lower end of the edge that led to `node`
+          weight <- c(weight, weight[[splitEdge]])
+          weight[[splitEdge]] <- 0
+        }
         tree[["Nnode"]] <- 1L + tree[["Nnode"]]
       } else {
         inverters <- EdgeAncestry(which(nodeParentEdge), parent, child,
                                   stopAt = rootEdges)
       }
     }
-    tree[["edge"]] <- RenumberTree(ifelse(inverters, child, parent),
-                                   ifelse(inverters, parent, child))
+    newParent <- ifelse(inverters, child, parent)
+    newChild <- ifelse(inverters, parent, child)
+    if (hasWeight) {
+      renumbered <- RenumberTree(newParent, newChild, weight)
+      tree[["edge"]] <- renumbered[["edge"]]
+      tree[["edge.length"]] <- renumbered[["edge.length"]]
+    } else {
+      tree[["edge"]] <- RenumberTree(newParent, newChild)
+    }
     attr(tree, "order") <- "preorder"
     tree
   } else {

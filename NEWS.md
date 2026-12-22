@@ -1,6 +1,21 @@
 # TreeTools 2.5.0.9004 (development) #
 
 ## Fixes
+## Corrected edge lengths when rooting trees
+
+- `RootTree()` and `root_on_node()` returned incorrect **edge lengths** when
+  moving the root of a tree that was already rooted; `RootOnNode()` did so
+  whenever it moved the root. **Results that used the edge lengths of trees
+  rooted with these functions should be recalculated.**
+  - Affected versions: `RootTree()`, 1.7.0 (when it gained support for edge
+    lengths) to 2.5.0; `RootOnNode()`, all versions up to 2.5.0.
+  - Only edge lengths were wrong. Topologies were correct, and `RootTree()`
+    gave correct lengths for trees that were unrooted.
+  - Path lengths between leaves no longer change when a tree is rooted. The
+    new root is placed at the outgroup end of the edge that leads to it.
+- `RootOnNode()` no longer deletes the last leaf of a tree when unrooting on it.
+
+## Bug fixes
 
 - Subsetting a `phyDat` object (`dataset[taxa, characters]`) now retains
   character weights, such as those set using `Reweight()`; previously, each
@@ -33,6 +48,11 @@
 
 ## Performance
 
+- `RootTree()` is up to twice as fast when rooting on a single leaf, and over
+  twice as fast when rooting on several.
+- `Cladewise()` returns immediately if a tree is in preorder. It and
+  `ApePostorder()` no longer crash on very deep trees, nor use memory
+  that grows with the square of the number of leaves on polytomous trees.
 - `LongBranch()` runs in linear time, and no longer relies on
   `ape::cophenetic.phylo()`.
 - `SplitList` construction (`inst/include/TreeTools/SplitList.h`) is ~3x
