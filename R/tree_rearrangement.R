@@ -137,7 +137,12 @@ RootTree.phylo <- function(tree, outgroupTips, fallback = NULL) {
   
   counts <- integer(nVert)
   i <- outgroupTips
+  steps <- 0L
   while (length(i)) {
+    if (steps > nVert) {
+      stop("Invalid tree: edges form a cycle")
+    }
+    steps <- steps + 1L
     i <- parentOf[i]
     i <- i[!is.na(i)]
     for (j in i) {
