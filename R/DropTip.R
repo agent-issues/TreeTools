@@ -116,20 +116,22 @@ DropTip.phylo <- function(tree, tip, preorder = TRUE, check = TRUE) {
     weights <- tree[["edge.length"]]
     keep <- !drop
     nodeLabel <- tree[["node.label"]]
-    if (!is.null(weights)) {
-      original <- PathLengths(tree, fullMatrix = TRUE)
-    }
     if (!is.null(weights) || !is.null(nodeLabel)) {
-      verts <- KeptVerts(tree, keep)
-      tree[["node.label"]] <- nodeLabel[verts[-seq_len(nTip)]]
+      kept <- kept_vertices(tree[["edge"]], keep)
+      verts <- which(kept[-1] > 1L)
+      if (!is.null(nodeLabel)) {
+        tree[["node.label"]] <- nodeLabel[verts[-seq_len(sum(keep))] - nTip]
+      }
+      if (!is.null(weights)) {
+        lengths <- kept_lengths(tree[["edge"]], weights, kept)
+      }
     }
     tree[["edge"]] <- keep_tip(tree[["edge"]], keep)
     tree[["tip.label"]] <- labels[keep]
     tree[["Nnode"]] <- dim(tree[["edge"]])[1] + 1L - sum(keep)
     
     if (!is.null(weights)) {
-      newVerts <- matrix(which(verts)[tree[["edge"]]], ncol = 2L)
-      tree[["edge.length"]] <- original[newVerts]
+      tree[["edge.length"]] <- lengths[verts[tree[["edge"]][, 2]]]
     }
   }
   

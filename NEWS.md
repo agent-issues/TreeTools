@@ -1,4 +1,4 @@
-# TreeTools 2.5.0.9000 (development) #
+# TreeTools 2.5.0.9001 (development) #
 
 ## Performance
 
@@ -6,6 +6,23 @@
   faster for trees of 64+ leaves; downstream packages benefit on recompiling.
   A new `SplitList(const Rbyte*, int32, int32)` constructor accepts a raw
   pointer, signalled by `TREETOOLS_SPLITLIST_RAW_CTOR`.
+- `DropTip()` and `KeepTip()` run in linear time and memory when a tree has edge
+  lengths: over 100x faster with 2000 leaves.
+
+## Corrected edge lengths when dropping leaves
+
+- `DropTip()` and `KeepTip()` returned incorrect **edge lengths** when dropping
+  leaves from an unrooted tree left its root with two children. **Results that
+  used the edge lengths of such trees should be recalculated.**
+  - Affected versions: 1.7.0 (when `DropTip()` gained support for edge lengths)
+    to 2.5.0.
+  - Trees whose root has two children gave correct lengths.
+  - Topologies were correct wherever three or more leaves were kept.
+- Reducing an unrooted tree to two leaves with `DropTip()`, `KeepTip()`,
+  `KeepTipPreorder()` or `KeepTipPostorder()` no longer returns an invalid tree
+  or crashes R. Versions 1.7.0 to 2.5.0 are affected.
+  The error was in the C++ header `keep_tip.h`; packages that use this header
+  will benefit on recompiling.
 
 # TreeTools 2.5.0 (2026-10-16) #
 

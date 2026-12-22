@@ -81,6 +81,10 @@ kept_vertices <- function(edge, kept) {
     .Call(`_TreeTools_kept_vertices`, edge, kept)
 }
 
+kept_lengths <- function(edge, weight, kept) {
+    .Call(`_TreeTools_kept_lengths`, edge, weight, kept)
+}
+
 match_clades <- function(x_edge, t_edge, tip_match, edges) {
     .Call(`_TreeTools_match_clades`, x_edge, t_edge, tip_match, edges)
 }
