@@ -29,6 +29,87 @@ test_that("Subsplits", {
 
 })
 
+test_that("Subsplit() retains labels of a single split", {
+  oneSplit <- as.Splits(ape::read.tree(text = "((a, b, c, d), (e, f, g, h));"))
+  expect_length(oneSplit, 1)
+
+  all8 <- Subsplit(oneSplit, letters[1:8])
+  expect_equal(TipLabels(all8), letters[1:8])
+  expect_equal(names(all8), names(oneSplit))
+  expect_equal(as.logical(all8), as.logical(oneSplit))
+
+  # Subset by name and by index; order follows `tips`
+  abef <- Subsplit(oneSplit, c("f", "a", "e", "b"))
+  expect_equal(TipLabels(abef), c("f", "a", "e", "b"))
+  expect_equal(names(abef), names(oneSplit))
+  expect_equal(Subsplit(oneSplit, c(6, 1, 5, 2)), abef)
+  expect_equal(as.logical(abef), as.logical(oneSplit)[, c(6, 1, 5, 2),
+                                                      drop = FALSE])
+
+  # Labels that resemble the defaults must not be reordered
+  tLabels <- paste0("t", c(5, 2, 3, 1, 4, 6, 7, 8))
+  tSplit <- as.Splits(BalancedTree(tLabels))[[1]]
+  expect_equal(TipLabels(Subsplit(tSplit, tLabels)), tLabels)
+
+  # Trivial result
+  expect_length(Subsplit(oneSplit, letters[1:5]), 0)
+  expect_equal(TipLabels(Subsplit(oneSplit, letters[1:5], keepAll = TRUE)),
+               letters[1:5])
+})
+
+test_that("Subsplit() handles a single leaf", {
+  splits <- as.Splits(BalancedTree(letters[1:8]))
+  oneLeaf <- Subsplit(splits, "c", keepAll = TRUE, unique = FALSE)
+  expect_equal(NTip(oneLeaf), 1)
+  expect_equal(TipLabels(oneLeaf), "c")
+  expect_equal(names(oneLeaf), names(splits))
+  expect_length(Subsplit(splits, "c"), 0)
+})
+
+test_that("CompatibleSplits() always returns a matrix", {
+  splits <- as.Splits(BalancedTree(8))
+  splits2 <- as.Splits(PectinateTree(8))
+  full <- CompatibleSplits(splits, splits2)
+  one <- splits[[2]]
+  one2 <- splits2[[2]]
+  none <- splits - splits
+
+  expect_equal(CompatibleSplits(one, splits2), full[2, , drop = FALSE])
+  expect_equal(CompatibleSplits(splits, one2), full[, 2, drop = FALSE])
+  expect_equal(CompatibleSplits(one, one2), full[2, 2, drop = FALSE])
+  expect_equal(dim(CompatibleSplits(none, splits2)), c(0, 5))
+  expect_equal(dim(CompatibleSplits(splits, none)), c(5, 0))
+  expect_equal(dim(CompatibleSplits(one, none)), c(1, 0))
+  expect_equal(CompatibleSplits(unname(one), unname(splits2)),
+               unname(full[2, , drop = FALSE]))
+})
+
+test_that("CompatibleSplits() is independent of split orientation", {
+  Expected <- function(a, b) {
+    a <- as.logical(a)
+    b <- as.logical(b)
+    ret <- matrix(NA, nrow(a), nrow(b),
+                  dimnames = list(rownames(a), rownames(b)))
+    for (i in seq_len(nrow(a))) for (j in seq_len(nrow(b))) {
+      ret[i, j] <- !all(table(factor(a[i, ], c(FALSE, TRUE)),
+                              factor(b[j, ], c(FALSE, TRUE))) > 0)
+    }
+    ret
+  }
+  # Include full bytes, and incomplete bytes of different lengths
+  for (nTip in c(7, 8, 9, 12, 15, 16, 17, 24, 31, 33)) {
+    bal <- as.Splits(BalancedTree(nTip))
+    pec <- as.Splits(PectinateTree(nTip))
+    expected <- Expected(bal, pec)
+    expect_true(any(expected))
+    expect_true(!all(expected))
+    expect_equal(CompatibleSplits(bal, pec), expected)
+    expect_equal(CompatibleSplits(!bal, pec), expected)
+    expect_equal(CompatibleSplits(bal, !pec), expected)
+    expect_equal(CompatibleSplits(!bal, !pec), expected)
+  }
+})
+
 test_that("Bitwise logic works", {
   splits <- as.Splits(BalancedTree(8))
   splits2 <- as.Splits(PectinateTree(8))

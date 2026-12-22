@@ -631,7 +631,7 @@ rev.Splits <- function(x) {
 #' polarize each split.
 #'
 #' @return `PolarizeSplits()` returns a `Splits` object in which `pole` is
-#' represented by a zero bit
+#' a member of every split, i.e. is represented by a one bit (`TRUE`).
 #' @family Splits operations
 #' @export
 PolarizeSplits <- function(x, pole = 1L) {

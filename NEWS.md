@@ -22,6 +22,20 @@
   `preorder_weighted_pair()` and `postorder_order()` throw an exception if edges
   do not form a tree. Packages that use these headers will benefit on
   recompiling.
+# TreeTools 2.5.0.9004 (development) #
+
+## Bug fixes
+
+- `Subsplit()` retains leaf labels and split names when `splits` contains a
+  single split, and returns an object of the correct dimensions when `tips`
+  specifies a single leaf.
+- `CompatibleSplits()` returns a matrix, as documented, when `splits` contains
+  fewer than two splits; previously, it returned a vector.
+- `CompatibleSplits()` no longer reports certain compatible splits as
+  incompatible where the number of leaves exceeds eight and is not a multiple of
+  eight. Splits obtained directly from two trees were not affected.
+- Correct documentation of `PolarizeSplits()`: `pole` is included in, not
+  excluded from, each split.
 
 ## Performance
 

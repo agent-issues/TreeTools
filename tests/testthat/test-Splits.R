@@ -583,6 +583,10 @@ test_that("PolarizeSplits()", {
   expect_error(PolarizeSplits(bal6, 0))
   expect_error(PolarizeSplits(bal6, 7))
   expect_equal(PolarizeSplits(bal6, 4), PolarizeSplits(bal6, 1:6 == 4))
+  # `pole` is a member of every split
+  for (pole in 1:6) {
+    expect_true(all(as.logical(PolarizeSplits(bal6, pole))[, pole]))
+  }
 })
 
 test_that(".MaskSplits()", {
