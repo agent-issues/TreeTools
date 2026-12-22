@@ -45,6 +45,9 @@ ApeTime <- function(filepath, format = "double") {
 #' @template characterNumParam
 #' @param continuous Logical specifying whether characters are continuous.
 #' Treated as discrete if `FALSE`.
+#' @param nChar Integer specifying number of characters in matrix, if known.
+#' Taxa listed again once all `nChar` characters have been read will be ignored,
+#' with a warning.
 #'
 #' @return `ExtractTaxa()` returns a matrix with _n_ rows, each named for the
 #' relevant taxon, and _c_ columns,
@@ -59,7 +62,7 @@ ApeTime <- function(filepath, format = "double") {
 #' @keywords internal
 #' @export
 ExtractTaxa <- function(matrixLines, character_num = NULL,
-                         continuous = FALSE) {
+                         continuous = FALSE, nChar = NA_integer_) {
   taxonLine.pattern <- "('([^']+)'|\"([^\"+])\"|(\\S+))\\s+(.+)$"
   # Also recognise taxon-name-only lines (name without data on the same line,
   # used e.g. in TNT files where data runs across multiple lines per taxon)
@@ -95,8 +98,9 @@ ExtractTaxa <- function(matrixLines, character_num = NULL,
     tokens <- t(vapply(tokens, I, tokens[[1]]))
   } else {
     tokens <- gsub("\t", "", gsub(" ", "", tokens, fixed = TRUE), fixed = TRUE)
+    keep <- .FirstListing(tokens, taxa, taxonLines, nChar)
     tokens <- vapply(uniqueTaxa,
-                     function(taxon) paste0(tokens[taxa == taxon],
+                     function(taxon) paste0(tokens[keep & taxa == taxon],
                                              collapse = ""),
                      character(1))
     tokens <- NexusTokens(tokens, character_num = character_num)
@@ -106,6 +110,37 @@ ExtractTaxa <- function(matrixLines, character_num = NULL,
 
   # Return:
   tokens
+}
+
+# Locate each token, treating a bracketed set of states as a single token
+.MatchTokens <- function(tokens) {
+  tokens.pattern <- "\\([^\\)]+\\)|\\[[^\\]]+\\]|\\{[^\\}]+\\}|\\S"
+  gregexpr(tokens.pattern, tokens, perl = TRUE)
+}
+
+# Which lines of a matrix should be read?
+# A taxon may legitimately be named more than once, for example if a matrix is
+# interleaved.  But if it is named again after all `nChar` of its characters
+# have been read, it has been listed repeatedly: warn, and ignore the excess.
+#' @importFrom stats ave
+.FirstListing <- function(tokens, taxa, taxonLines, nChar) {
+  keep <- rep(TRUE, length(taxa))
+  if (is.na(nChar) || !anyDuplicated(taxa[taxonLines])) {
+    return(keep)
+  }
+  nTokens <- vapply(.MatchTokens(tokens), function(x) sum(x > 0), integer(1))
+  alreadyRead <- ave(nTokens, taxa, FUN = cumsum) - nTokens
+  repeated <- taxonLines & alreadyRead >= nChar
+
+  if (any(repeated)) {
+    warning("Taxa listed more than once in matrix; using first entry for: ",
+            paste0(unique(taxa[repeated]), collapse = ", "), call. = FALSE)
+    # Also exclude any continuation lines that follow a repeated name
+    keep <- !ave(repeated, taxa, FUN = cumsum)
+  }
+
+  # Return:
+  keep
 }
 
 #' @rdname ExtractTaxa
@@ -118,8 +153,7 @@ ExtractTaxa <- function(matrixLines, character_num = NULL,
 #' NexusTokens("01[01]-?")
 #' @export
 NexusTokens <- function(tokens, character_num = NULL) {
-  tokens.pattern <- "\\([^\\)]+\\)|\\[[^\\]]+\\]|\\{[^\\}]+\\}|\\S"
-  matches <- gregexpr(tokens.pattern, tokens, perl = TRUE)
+  matches <- .MatchTokens(tokens)
 
   nChar <- length(matches[[1]])
 
@@ -237,9 +271,6 @@ ReadCharacters <- function(filepath, character_num = NULL, encoding = "UTF8") {
     if (lines[matrixEnd] == ";") matrixEnd <- matrixEnd - 1
 
     matrixLines <- lines[(matrixStart + 1):matrixEnd]
-    tokens <- ExtractTaxa(matrixLines, character_num = character_num,
-                          continuous = continuous)
-
     nChar.pattern <- "DIMENSIONS\\s+.*NCHAR\\s*=\\s*(\\d+)"
     nCharLines <- grepl(nChar.pattern, upperLines, perl = TRUE)
     nChar <- .RegExpMatches("DIMENSIONS\\s+.*NCHAR\\s*=\\s*(\\d+)", upperLines[nCharLines])
@@ -247,6 +278,9 @@ ReadCharacters <- function(filepath, character_num = NULL, encoding = "UTF8") {
       return(list("Inconsistent DIMENSIONS NCHAR= counts in Nexus file."))
     }
     nChar <- as.integer(nChar[1])
+
+    tokens <- ExtractTaxa(matrixLines, character_num = character_num,
+                          continuous = continuous, nChar = nChar)
     if (is.null(character_num)) {
       character_num <- seq_len(ncol(tokens))
     }
@@ -478,7 +512,9 @@ ReadTntCharacters <- function(filepath, character_num = NULL,
     )
   }
 
-  tokens <- ExtractTaxa(matrixLines, character_num)
+  # If `type` is specified, only some of the characters are read
+  tokens <- ExtractTaxa(matrixLines, character_num,
+                        nChar = if (is.null(type)) nChar else NA_integer_)
   if (nrow(tokens) != nTip) {
     warning("Extracted ", nrow(tokens), " taxa, but TNT file specifies ", nTip, # nocov
             ": please check output and report bugs.")                           # nocov
@@ -833,7 +869,7 @@ MorphoBankDecode <- function(string) {
 #' MatrixToPhyDat(tokens)
 #' @template MRS
 #' @export
-MatrixToPhyDat <- function(tokens, tipLabels = rownames(tokens)) {
+MatrixToPhyDat <- function(tokens, tipLabels = unname(rownames(tokens))) {
   if (inherits(tokens, "phyDat")) {
     warning("MatrixToPhyDat() expects a matrix, not a phyDat object")
     return(tokens)

@@ -268,6 +268,56 @@ test_that("MatrixToPhyDat() with tipLabels", {
                MatrixToPhyDat(`rownames<-`(mat, TipLabels(6))))
 })
 
+test_that("Repeated taxa are reported", {
+  ReadLines <- function(...) {
+    nexFile <- tempfile(fileext = ".nex")
+    on.exit(unlink(nexFile))
+    writeLines(c("#NEXUS", "BEGIN DATA;", "DIMENSIONS NCHAR=4;", "MATRIX", ...,
+                 ";", "END;"), nexFile)
+    ReadCharacters(nexFile)
+  }
+  expected <- rbind(t1 = c("0", "(01)", "0", "1"),
+                    t2 = c("0", "0", "1", "1"),
+                    t3 = c("1", "1", "1", "-"))
+
+  expect_warning(
+    expect_equal(ReadLines("t1 0(01)01", "t2 0011", "t2 1111", "t3 111-"),
+                 expected),
+    "more than once.* t2$")
+
+  # First taxon repeated
+  expect_warning(
+    expect_equal(ReadLines("t1 0(01)01", "t1 1111", "t2 0011", "t3 111-"),
+                 expected),
+    "more than once.* t1$")
+
+  # Interleaved: one name per block is legitimate
+  blocks <- c("t1 0(01)", "t2 00", "t3 11", "t1 01", "t2 11", "t3 1-")
+  expect_silent(interleaved <- ReadLines(blocks))
+  expect_equal(interleaved, expected)
+  expect_warning(expect_equal(ReadLines(blocks, "t3 00"), expected),
+                 "more than once.* t3$")
+
+  # A single taxon split over two lines has the correct number of characters
+  expect_silent(
+    split <- ReadLines("t1 0(01)", "t1 01", "t2 0011", "t3 111-"))
+  expect_equal(split, expected)
+})
+
+test_that("MatrixToPhyDat() ignores names of row names", {
+  # As when row names are extracted from a data frame using unlist()
+  mat <- matrix(c(0, 0, 1, 1, 0, 1, 1, 1), 4)
+  labels <- paste0("Sp_", 1:4)
+  expected <- MatrixToPhyDat(`rownames<-`(mat, labels))
+
+  rownames(mat) <- setNames(labels, paste0("Taxon", 1:4))
+  expect_equal(names(MatrixToPhyDat(mat)), labels)
+  expect_equal(MatrixToPhyDat(mat), expected)
+
+  rownames(mat) <- setNames(labels, rep("", 4))
+  expect_equal(MatrixToPhyDat(mat), expected)
+})
+
 test_that("StringToPhyDat()", {
   expect_equal(as.integer(StringToPhyDat("1111????", letters[1:8])),
                rep(1:2, each = 4))

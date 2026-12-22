@@ -5,7 +5,7 @@
 \alias{PhyDatToMatrix}
 \title{Convert between matrices and \code{phyDat} objects}
 \usage{
-MatrixToPhyDat(tokens, tipLabels = rownames(tokens))
+MatrixToPhyDat(tokens, tipLabels = unname(rownames(tokens)))
 
 PhyDatToMatrix(
   dataset,

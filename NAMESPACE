@@ -516,6 +516,7 @@ importFrom(methods,
 )
 importFrom(stats,
   as.dist,
+  ave,
   cophenetic,
   median,
   na.omit,
