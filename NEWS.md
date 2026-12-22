@@ -1,6 +1,5 @@
 # TreeTools 2.5.0.9004 (development) #
 
-## Fixes
 ## Corrected edge lengths when rooting trees
 
 - `RootTree()` and `root_on_node()` returned incorrect **edge lengths** when
