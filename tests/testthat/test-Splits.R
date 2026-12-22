@@ -333,6 +333,9 @@ test_that("xor, |, &.Splits()", {
   }
   Test(PectinateTree(145), BalancedTree(145))
   Test(PectinateTree(64 * 3), BalancedTree(64 * 3))
+  # More than 2^15 - 1 bytes: int_fast16_t has 16 bits on Windows and macOS
+  Test(PectinateTree(514), BalancedTree(514)) # Incomplete final byte
+  Test(PectinateTree(520), BalancedTree(520)) # Complete final byte
   Test(PectinateTree(64 * 3 + 1), BalancedTree(64 * 3 + 1))
   Test(PectinateTree(64 * 3 - 1), BalancedTree(64 * 3 - 1))
 })

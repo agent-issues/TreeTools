@@ -1,4 +1,10 @@
-# TreeTools 2.5.0.9000 (development) #
+# TreeTools 2.5.0.9001 (development) #
+
+## Fixes
+
+- `!`, `&`, `|` and `xor()` no longer fail on Windows and macOS with "Cannot
+  represent object this large in 16-bit register" when given `Splits` objects
+  that occupy more than 32 kB, such as all splits in a tree of 514 leaves.
 
 ## Performance
 

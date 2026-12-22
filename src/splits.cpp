@@ -26,9 +26,9 @@ namespace TreeTools {
 }
 using TreeTools::power_of_two;
 
-inline void check_16_bit(double x) {
-  if (x > double(std::numeric_limits<int16>::max())) {
-    Rcpp::stop("Cannot represent object this large in 16-bit register.");
+inline void check_32_bit(double x) {
+  if (x > double(std::numeric_limits<int32>::max())) {
+    Rcpp::stop("Cannot represent object this large in 32-bit register.");
   }
 }
 
@@ -220,10 +220,10 @@ RawMatrix mask_splits(RawMatrix x) {
   if (!x.hasAttribute("nTip")) {
     Rcpp::stop("`x` lacks nTip attribute");
   }
-  check_16_bit(x.size());
-  const int16
+  check_32_bit(x.size());
+  const int32
     n_tip = x.attr("nTip"),
-    last_bin = int16(x.cols() - 1),
+    last_bin = int32(x.cols() - 1),
     unset_tips = (n_tip % BIN_SIZE) ? BIN_SIZE - n_tip % BIN_SIZE : 0
   ;
   
@@ -231,7 +231,7 @@ RawMatrix mask_splits(RawMatrix x) {
     return x;
   } else {
     const uintx unset_mask = power_of_two(BIN_SIZE - unset_tips) - 1;
-    for (int16 i = int16(x.rows()); i--; ) {
+    for (int32 i = int32(x.rows()); i--; ) {
       x(i, last_bin) &= decltype(x(0, 0))(unset_mask);
     }
   }
@@ -243,25 +243,25 @@ RawMatrix not_splits(const RawMatrix x) {
   if (!x.hasAttribute("nTip")) {
     Rcpp::stop("`x` lacks nTip attribute");
   }
-  check_16_bit(x.size());
+  check_32_bit(x.size());
   
-  const int16
+  const int32
     n_tip = x.attr("nTip"),
-    last_bin = int16(x.cols() - 1),
+    last_bin = int32(x.cols() - 1),
     unset_tips = (n_tip % BIN_SIZE) ? BIN_SIZE - n_tip % BIN_SIZE : 0
   ;
   
   RawMatrix ret = clone(x);
   if (unset_tips == 0) {
-    for (int16 i = int16(x.size()); i--; ) {
+    for (int32 i = int32(x.size()); i--; ) {
       ret[i] = ~ret[i];
     }
   } else {
     const uintx unset_mask = power_of_two(BIN_SIZE - unset_tips) - 1;
-    for (int16 i = int16(x.rows()); i--; ) {
+    for (int32 i = int32(x.rows()); i--; ) {
       ret(i, last_bin) = ~ret(i, last_bin) & decltype(ret(0, 0))(unset_mask);
     }
-    for (int16 i = int16(x.rows()) * last_bin; i--; ) {
+    for (int32 i = int32(x.rows()) * last_bin; i--; ) {
       ret[i] = ~ret[i];
     }
   }
@@ -270,10 +270,10 @@ RawMatrix not_splits(const RawMatrix x) {
 
 // [[Rcpp::export]]
 RawMatrix xor_splits(const RawMatrix x, const RawMatrix y) {
-  check_16_bit(x.size());
+  check_32_bit(x.size());
   
-  const int16 n_split = int16(x.rows());
-  if (n_split != int16(y.rows())) {
+  const int32 n_split = int32(x.rows());
+  if (n_split != int32(y.rows())) {
     Rcpp::stop("Input splits contain same number of splits.");
   }
   if (!x.hasAttribute("nTip")) {
@@ -282,28 +282,28 @@ RawMatrix xor_splits(const RawMatrix x, const RawMatrix y) {
   if (!y.hasAttribute("nTip")) {
     Rcpp::stop("`y` lacks nTip attribute");
   }
-  const int16 n_tip = x.attr("nTip");
-  if (n_tip != int16(y.attr("nTip"))) {
+  const int32 n_tip = x.attr("nTip");
+  if (n_tip != int32(y.attr("nTip"))) {
     Rcpp::stop("`x` and `y` differ in `nTip`");
   }
   
-  const int16
-    last_bin = int16(x.cols() - 1),
+  const int32
+    last_bin = int32(x.cols() - 1),
     unset_tips = (n_tip % BIN_SIZE) ? BIN_SIZE - n_tip % BIN_SIZE : 0
   ;
   
   RawMatrix ret = clone(x);
   if (unset_tips == 0) {
-    for (int16 i = int16(x.size()); i--; ) {
+    for (int32 i = int32(x.size()); i--; ) {
       ret[i] ^= y[i];
     }
   } else {
     const uintx unset_mask = power_of_two(BIN_SIZE - unset_tips) - 1;
-    for (int16 i = int16(x.rows()); i--; ) {
+    for (int32 i = int32(x.rows()); i--; ) {
       ret(i, last_bin) = (ret(i, last_bin) ^ y(i, last_bin)) & 
         decltype(ret(0, 0))(unset_mask);
     }
-    for (int16 i = int16(x.rows()) * last_bin; i--; ) {
+    for (int32 i = int32(x.rows()) * last_bin; i--; ) {
       ret[i] ^= y[i];
     }
   }
@@ -312,9 +312,9 @@ RawMatrix xor_splits(const RawMatrix x, const RawMatrix y) {
 
 // [[Rcpp::export]]
 RawMatrix and_splits(const RawMatrix x, const RawMatrix y) {
-  check_16_bit(x.size());
+  check_32_bit(x.size());
   
-  const int16 n_split = int16(x.rows());
+  const int32 n_split = int32(x.rows());
   if (n_split != y.rows()) {
     Rcpp::stop("Input splits contain same number of splits.");
   }
@@ -324,13 +324,13 @@ RawMatrix and_splits(const RawMatrix x, const RawMatrix y) {
   if (!y.hasAttribute("nTip")) {
     Rcpp::stop("`y` lacks nTip attribute");
   }
-  const int16 n_tip = x.attr("nTip");
-  if (n_tip != int16(y.attr("nTip"))) {
+  const int32 n_tip = x.attr("nTip");
+  if (n_tip != int32(y.attr("nTip"))) {
     Rcpp::stop("`x` and `y` differ in `nTip`");
   }
   
   RawMatrix ret = clone(x);
-  for (int16 i = int16(x.size()); i--; ) {
+  for (int32 i = int32(x.size()); i--; ) {
     ret[i] &= y[i];
   }
   return ret;
@@ -338,9 +338,9 @@ RawMatrix and_splits(const RawMatrix x, const RawMatrix y) {
 
 // [[Rcpp::export]]
 RawMatrix or_splits(const RawMatrix x, const RawMatrix y) {
-  check_16_bit(x.size());
+  check_32_bit(x.size());
   
-  const int16 n_split = int16(x.rows());
+  const int32 n_split = int32(x.rows());
   if (n_split != y.rows()) {
     Rcpp::stop("Input splits contain same number of splits.");
   }
@@ -350,13 +350,13 @@ RawMatrix or_splits(const RawMatrix x, const RawMatrix y) {
   if (!y.hasAttribute("nTip")) {
     Rcpp::stop("`y` lacks nTip attribute");
   }
-  const int16 n_tip = x.attr("nTip");
-  if (n_tip != int16(y.attr("nTip"))) {
+  const int32 n_tip = x.attr("nTip");
+  if (n_tip != int32(y.attr("nTip"))) {
     Rcpp::stop("`x` and `y` differ in `nTip`");
   }
   
   RawMatrix ret = clone(x);
-  for (int16 i = int16(x.size()); i--; ) {
+  for (int32 i = int32(x.size()); i--; ) {
     ret[i] |= y[i];
   }
   return ret;
