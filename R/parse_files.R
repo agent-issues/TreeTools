@@ -871,7 +871,44 @@ MatrixToPhyDat <- function(tokens, tipLabels = rownames(tokens)) {
 #' @export
 `[.phyDat` <- .SubsetPhyDat <- function(x, i, j, ..., drop = FALSE) {
   mat <- PhyDatToMatrix(x)
-  MatrixToPhyDat(mat[i, j, ..., drop = FALSE])
+  chars <- seq_len(dim(mat)[[2]])
+  if (!missing(j)) {
+    chars <- chars[j]
+  }
+  .CarryWeights(MatrixToPhyDat(mat[i, j, ..., drop = FALSE]), x, chars)
+}
+
+# Characters may share a pattern in `to` that they did not share in `from`, so
+# weights must be carried across character by character.
+# A `phyDat` object records only the total weight of each pattern, so where
+# characters with the same pattern were given different weights, each is
+# allotted an equal share of that total.
+# @param chars Index in `from` of each character in `to`.
+.CarryWeights <- function(to, from, chars) {
+  weight <- attr(from, "weight")
+  fromIndex <- attr(from, "index")
+  toIndex <- attr(to, "index")
+  if (is.null(weight) || !length(toIndex)) {
+    return(to)
+  }
+
+  charWeight <- (weight / tabulate(fromIndex, length(weight)))[fromIndex]
+  newWeight <- as.numeric(tapply(
+    charWeight[chars], factor(toIndex, seq_len(attr(to, "nr"))), sum
+  ))
+  # Dividing then summing may leave whole weights marginally fractional
+  whole <- round(newWeight)
+  if (isTRUE(all(abs(newWeight - whole) < sqrt(.Machine[["double.eps"]])))) {
+    newWeight <- if (all(abs(whole) <= .Machine[["integer.max"]])) {
+      as.integer(whole)
+    } else {
+      whole
+    }
+  }
+  attr(to, "weight") <- newWeight
+
+  # Return:
+  to
 }
 
 

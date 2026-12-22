@@ -1,4 +1,10 @@
-# TreeTools 2.5.0.9000 (development) #
+# TreeTools 2.5.0.9001 (development) #
+
+## Bug fixes
+
+- Subsetting a `phyDat` object (`dataset[taxa, characters]`) now retains
+  character weights, such as those set using `Reweight()`; previously, each
+  character's weight was silently reset to 1.
 
 ## Performance
 
