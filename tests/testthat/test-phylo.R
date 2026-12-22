@@ -15,6 +15,29 @@ test_that("Subtree() works", {
   expect_true(all.equal(SingleTaxonTree("t1"), Subtree(t4, 1)))
 })
 
+test_that("Subtree() retains edge lengths", {
+  bal8 <- BalancedTree(8)
+  bal8[["edge.length"]] <- 1:14
+  expect_equal(Subtree(bal8, 9), bal8)
+  clade <- Subtree(bal8, 13)
+  expect_equal(clade[["edge"]], BalancedTree(4)[["edge"]])
+  expect_equal(clade[["edge.length"]], 9:14)
+  expect_equal(Subtree(bal8, 14)[["edge.length"]], 10:11)
+  
+  # Where leaves are not numbered in the order that they are encountered
+  tree <- Preorder(ape::read.tree(text = "(a:1, ((b:2, d:4):8, c:16):32, e:64);"))
+  tree <- Preorder(RenumberTips(tree, letters[5:1]))
+  node <- ape::getMRCA(tree, c("b", "c"))
+  clade <- Subtree(tree, node)
+  lengthTo <- clade[["edge.length"]][match(1:3, clade[["edge"]][, 2])]
+  expect_equal(lengthTo[match(c("b", "c", "d"), clade[["tip.label"]])],
+               c(2, 16, 4))
+  
+  expect_equal(Subtree(bal8, 3)[["edge.length"]], 0)
+  expect_null(Subtree(BalancedTree(8), 13)[["edge.length"]])
+  expect_null(Subtree(BalancedTree(8), 3)[["edge.length"]])
+})
+
 test_that("Subtree() handles node labels", {
   bal8 <- ape::makeNodeLabel(RootTree(BalancedTree(8), 1), prefix = "Node ")
   expect_equal(Subtree(bal8, 5 + 8)[["node.label"]],

@@ -26,6 +26,8 @@
 - `KeepTipPreorder()` and `KeepTipPostorder()` remove edge lengths and node
   labels, as documented; previously, those of the original tree were left in
   place, and did not match the edges and nodes of the reduced tree.
+- `Subtree()` retains edge lengths; previously, it discarded them unless `node`
+  was the root.
 
 # TreeTools 2.5.0 (2026-10-16) #
 

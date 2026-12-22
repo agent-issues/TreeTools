@@ -117,6 +117,9 @@ ZeroTaxonTree <- function() {
 #'
 #' @return `Subtree()` returns a tree of class \code{phylo} that represents a
 #' clade extracted from the original tree.
+#' If `tree` has edge lengths, these are retained. The edge that leads to `node`
+#' is not part of the clade, so a clade that comprises a single leaf has an edge
+#' of length zero.
 #'
 #' @examples
 #' tree <- Preorder(BalancedTree(8))
@@ -135,9 +138,10 @@ Subtree <- function(tree, node) {
     stop("Tree must be in preorder")
   }
   tipLabel <- tree[["tip.label"]]
+  weight <- tree[["edge.length"]]
   nTip <- length(tipLabel)
   if (node <= nTip) {
-    return(SingleTaxonTree(tipLabel[node]))
+    return(SingleTaxonTree(tipLabel[node], if (!is.null(weight)) 0))
   }
   if (node == nTip + 1L) {
     return(tree)
@@ -177,6 +181,9 @@ Subtree <- function(tree, node) {
   ), class = "phylo", order = "preorder")
   if (!is.null(tree[["node.label"]])) {
     ret[["node.label"]] <- tree[["node.label"]][keptLabels]
+  }
+  if (!is.null(weight)) {
+    ret[["edge.length"]] <- weight[keepEdge]
   }
   
   # Return:

@@ -16,6 +16,9 @@ numbering in cladewise order (use \code{\link{Preorder}(tree)} or (slower)
 \value{
 \code{Subtree()} returns a tree of class \code{phylo} that represents a
 clade extracted from the original tree.
+If \code{tree} has edge lengths, these are retained. The edge that leads to \code{node}
+is not part of the clade, so a clade that comprises a single leaf has an edge
+of length zero.
 }
 \description{
 \code{Subtree()} safely extracts a clade from a phylogenetic tree.
