@@ -23,6 +23,9 @@
   or crashes R. Versions 1.7.0 to 2.5.0 are affected.
   The error was in the C++ header `keep_tip.h`; packages that use this header
   will benefit on recompiling.
+- `KeepTipPreorder()` and `KeepTipPostorder()` remove edge lengths and node
+  labels, as documented; previously, those of the original tree were left in
+  place, and did not match the edges and nodes of the reduced tree.
 
 # TreeTools 2.5.0 (2026-10-16) #
 

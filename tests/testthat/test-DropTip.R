@@ -251,6 +251,18 @@ test_that("KeepTipPreorder()/Postorder()", {
                post)
 })
 
+test_that("KeepTipPreorder()/Postorder() discard lengths and node labels", {
+  pre <- Preorder(BalancedTree(9))
+  pre[["edge.length"]] <- seq_len(16)
+  pre[["node.label"]] <- paste("Node", 1:8)
+  keep <- !tabulate(7, 9)
+  for (kept in list(KeepTipPreorder(pre, keep),
+                    KeepTipPostorder(Postorder(pre), keep))) {
+    expect_null(kept[["edge.length"]])
+    expect_null(kept[["node.label"]])
+  }
+})
+
 test_that("DropTip.list / KeepTip.list error on non-phylo elements", {
   bad_list <- list(list(a = 1), list(b = 2))
   expect_error(DropTip(bad_list, "x"), "not all elements inherit")

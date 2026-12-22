@@ -332,6 +332,8 @@ KeepTipPreorder <- function(tree, tip) {
     tree[["edge"]] <- keep_tip(tree[["edge"]], tip)
     tree[["tip.label"]] <- as.character(which(tip))
     tree[["Nnode"]] <- dim(tree[["edge"]])[1] + 1L - sum(tip) 
+    tree[["edge.length"]] <- NULL
+    tree[["node.label"]] <- NULL
     tree
   }
 }
@@ -352,6 +354,8 @@ KeepTipPostorder <- function(tree, tip) {
     tree[["edge"]] <- keep_tip(edge[dim(edge)[1]:1, ], tip)
     tree[["tip.label"]] <- tree[["tip.label"]][tip]
     tree[["Nnode"]] <- dim(tree[["edge"]])[1] + 1L - sum(tip) 
+    tree[["edge.length"]] <- NULL
+    tree[["node.label"]] <- NULL
     tree
   }
 }
