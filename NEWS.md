@@ -30,6 +30,16 @@
   A new `SplitList(const Rbyte*, int32, int32)` constructor accepts a raw
   pointer, signalled by `TREETOOLS_SPLITLIST_RAW_CTOR`.
 
+## Fixes
+
+- `MatrixToPhyDat()` uses the row names of `tokens` as leaf labels even if the
+  row names themselves bear names, as when they are obtained using `unlist()`.
+
+- `ReadCharacters()`, `ReadTntCharacters()` and their `phyDat` equivalents warn
+  when a taxon is listed again after all its characters have been read, and use
+  its first entry.  Previously, later entries were dropped silently, or, if the
+  first taxon was repeated, every other taxon was padded with missing entries.
+
 # TreeTools 2.5.0 (2026-10-16) #
 
 ## New features

@@ -5,7 +5,12 @@
 \alias{NexusTokens}
 \title{Extract taxa from a matrix block}
 \usage{
-ExtractTaxa(matrixLines, character_num = NULL, continuous = FALSE)
+ExtractTaxa(
+  matrixLines,
+  character_num = NULL,
+  continuous = FALSE,
+  nChar = NA_integer_
+)
 
 NexusTokens(tokens, character_num = NULL)
 }
@@ -18,6 +23,10 @@ a phylogenetic matrix. See \code{\link[=ReadCharacters]{ReadCharacters()}} for e
 
 \item{continuous}{Logical specifying whether characters are continuous.
 Treated as discrete if \code{FALSE}.}
+
+\item{nChar}{Integer specifying number of characters in matrix, if known.
+Taxa listed again once all \code{nChar} characters have been read will be ignored,
+with a warning.}
 
 \item{tokens}{Vector of character strings corresponding to phylogenetic
 tokens.}
