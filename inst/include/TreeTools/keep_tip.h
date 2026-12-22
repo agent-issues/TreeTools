@@ -97,9 +97,11 @@ namespace TreeTools {
     }
   #endif
     
-    // Keep unrooted trees unrooted
+    // Keep unrooted trees unrooted.
+    // `next_no` currently counts the leaves kept.  If only two remain, both are
+    // children of the root, so there is no internal edge to remove.
     const bool rooted = root_edges == 2;
-    bool rm_root = !rooted && n_child[new_root] == 2;
+    bool rm_root = !rooted && n_child[new_root] == 2 && next_no > 2;
   #ifdef TTDEBUG
     RCOUT << " > Originally " << (rooted ? "" : "un") << "rooted; "
           << "new root " << new_root << " has " << n_child[new_root]

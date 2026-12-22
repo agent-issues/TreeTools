@@ -67,3 +67,64 @@ IntegerVector kept_vertices(const IntegerMatrix edge,
   
   return ret;
 }
+
+// Lengths of the edges that lead to each vertex once leaves have been dropped.
+//
+// `edge` must be a two-column edge matrix in preorder;
+// `kept` is the output of `kept_vertices()`.
+// Entry `i` of the return value gives the distance from vertex `i + 1` of the
+// original tree to its closest retained ancestor; it is only meaningful where
+// vertex `i + 1` is retained and is not the root of the reduced tree.
+// [[Rcpp::export]]
+NumericVector kept_lengths(const IntegerMatrix edge,
+                           const NumericVector weight,
+                           const IntegerVector kept) {
+  const intx n_edge = edge.nrow();
+  if (weight.length() != n_edge) {
+    stop("`edge.length` must specify a length for each edge");
+  }
+  if (kept.length() != n_edge + 2) {
+    stop("`kept` must contain an entry for each vertex");
+  }
+  
+  NumericVector ret(n_edge + 1); // Initialized to zero
+  // Closest retained ancestor; zero if none
+  auto ancestor = std::make_unique<int[]>(n_edge + 2);
+  
+  int merged_root = 0;
+  double merged_length = 0;
+  
+  for (intx i = 0; i != n_edge; ++i) {
+    const int edge_parent = PARENT(i);
+    const int edge_child = CHILD(i);
+    
+    if (kept[edge_parent] > 1) {
+      ancestor[edge_child] = edge_parent;
+      ret[edge_child - 1] = weight[i];
+    } else {
+      ancestor[edge_child] = ancestor[edge_parent];
+      ret[edge_child - 1] = ret[edge_parent - 1] + weight[i];
+    }
+    
+    if (kept[edge_child] == -1) {
+      // This node will be merged with the root, to keep the tree unrooted.
+      // Its children will thus attach directly to the root; the length of the
+      // edge that is lost belongs to the root's other child.
+      merged_root = ancestor[edge_child];
+      merged_length = ret[edge_child - 1];
+      ret[edge_child - 1] = 0;
+      ancestor[edge_child] = 0; // Distinguish its children from its sibling
+    }
+  }
+  
+  if (merged_root) {
+    for (int i = 1; i != n_edge + 2; ++i) {
+      if (kept[i] > 1 && ancestor[i] == merged_root) {
+        ret[i - 1] += merged_length;
+        break;
+      }
+    }
+  }
+  
+  return ret;
+}
