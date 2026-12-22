@@ -174,6 +174,12 @@ Cladewise.phylo <- function(tree, nTip = NTip(tree), edge = tree[["edge"]]) {
   if (length(treeOrder) && treeOrder == "cladewise") {
     return(tree)
   }
+  if (length(treeOrder) && treeOrder == "preorder") {
+    # Preorder is a special case of cladewise order
+    attr(tree, "order") <- "cladewise"
+    attr(tree, "suborder") <- NULL
+    return(tree)
+  }
   nEdge <- dim(edge)[1]
   nNode <- tree[["Nnode"]]
   if (nNode == 1) {

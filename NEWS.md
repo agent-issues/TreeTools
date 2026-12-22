@@ -18,6 +18,11 @@
 
 ## Performance
 
+- `RootTree()` is up to twice as fast when rooting on a single leaf, and over
+  twice as fast when rooting on several.
+- `Cladewise()` returns immediately if a tree is in preorder. It and
+  `ApePostorder()` no longer crash on very deep trees, nor use memory
+  that grows with the square of the number of leaves on polytomous trees.
 - `LongBranch()` runs in linear time, and no longer relies on
   `ape::cophenetic.phylo()`.
 - `SplitList` construction (`inst/include/TreeTools/SplitList.h`) is ~3x

@@ -4,6 +4,7 @@
 #include <Rcpp/Lightest>
 #include <memory> /* for std::unique_ptr, make_unique */
 #include <stdexcept> /* for errors */
+#include <vector>
 #include "assert.h" /* for ASSERT */
 #include "renumber_tree.h"
 #include "types.h"
@@ -66,8 +67,8 @@ namespace TreeTools {
 
     for (intx i = n_edge; i--; ) {
 
-      if (edge(i, 0) < 1 || edge(i, 0) > max_node ||
-          edge(i, 1) < 1 || edge(i, 1) > max_node) {
+      if (!is_vertex(edge(i, 0), max_node + 1) ||
+          !is_vertex(edge(i, 1), max_node + 1)) {
         Rcpp::stop("`edge` must describe a binary tree with vertices numbered "
                    "consecutively from 1");
       }
@@ -104,6 +105,105 @@ namespace TreeTools {
     return preorder_edges_and_nodes(ret(Rcpp::_, 0), ret(Rcpp::_, 1));
   }
 
+  // Root a tree on `outgroup`, adding the root edge before putting edges into
+  // preorder, so that the latter is only done once.
+  //
+  // Preordering changes the numbers of internal nodes, but not leaves. Hence
+  // `outgroup` must be a leaf unless nodes already have their preorder numbers.
+  //
+  // Returns false if `edge` doesn't number its root as `root_node`, leaving
+  // the caller to renumber nodes and try again.
+  inline bool root_then_preorder(const Rcpp::List& phy, const intx outgroup,
+                           const Rcpp::IntegerMatrix& edge,
+                           const intx root_node, Rcpp::List& ret) {
+    const intx n_edge = edge.nrow();
+    const intx max_node = n_edge + 1;
+    const int* parent = edge.begin();
+    const int* child = parent + n_edge;
+
+    constexpr int32 none = -1;
+    std::vector<int32> edge_above(max_node + 1, none);
+    intx root_edges[] = {0, 0};
+    intx root_edges_found = 0;
+    for (intx i = n_edge; i--; ) {
+      if (!is_vertex(parent[i], max_node + 1) ||
+          !is_vertex(child[i], max_node + 1)) {
+        stop_bad_vertex();
+      }
+      if (edge_above[child[i]] != none) {
+        stop_two_parents(child[i]);
+      }
+      edge_above[child[i]] = static_cast<int32>(i);
+      if (parent[i] == root_node) {
+        if (root_edges_found < 2) {
+          root_edges[root_edges_found] = i;
+        }
+        ++root_edges_found;
+      }
+    }
+    if (edge_above[root_node] != none || edge_above[outgroup] == none) {
+      return false;
+    }
+
+    intx above = edge_above[outgroup];
+    const bool reuse_root = root_edges_found == 2;
+    const bool unchanged = reuse_root && parent[above] == root_node;
+    const bool weighted = phy.containsElementNamed("edge.length");
+    const intx new_edges = n_edge + (reuse_root ? 0 : 1);
+    Rcpp::IntegerVector new_parent(new_edges);
+    Rcpp::IntegerVector new_child(new_edges);
+    std::copy(parent, parent + n_edge, new_parent.begin());
+    std::copy(child, child + n_edge, new_child.begin());
+    int* to_parent = new_parent.begin();
+    int* to_child = new_child.begin();
+
+    if (!unchanged) {
+      const intx new_root = reuse_root ? root_node : max_node + 1;
+      to_parent[above] = new_root;
+      to_child[above] = parent[above];
+      intx steps_left = n_edge;
+      while (parent[above] != root_node) {
+        // Only the root lacks a parent, so `above` can't become `none`
+        if (!steps_left--) {
+          Rcpp::stop("Invalid tree: no path from `outgroup` to root");
+        }
+        above = edge_above[parent[above]];
+        to_parent[above] = child[above];
+        to_child[above] = parent[above];
+      }
+      if (reuse_root) {
+        const intx spare_edge = root_edges[above == root_edges[0] ? 1 : 0];
+        to_child[above] = child[spare_edge];
+        to_child[spare_edge] = outgroup;
+      } else {
+        to_parent[n_edge] = new_root;
+        to_child[n_edge] = outgroup;
+      }
+    }
+
+    // A shallow copy suffices, as elements are replaced rather than modified
+    ret = Rcpp::List(Rf_shallow_duplicate(phy));
+    if (weighted) {
+      const Rcpp::NumericVector old_weight = phy["edge.length"];
+      if (old_weight.length() != n_edge) {
+        Rcpp::stop("Length mismatch");
+      }
+      Rcpp::NumericVector new_weight(new_edges);
+      std::copy(old_weight.begin(), old_weight.end(), new_weight.begin());
+      auto result = preorder_weighted_pair(new_parent, new_child, new_weight);
+      ret["edge"] = result.first;
+      ret["edge.length"] = result.second;
+    } else {
+      ret["edge"] = preorder_edges_and_nodes(new_parent, new_child);
+    }
+    if (!reuse_root) {
+      const intx n_node = phy["Nnode"];
+      ret["Nnode"] = n_node + 1;
+    }
+    ret.attr("order") = "preorder";
+    return true;
+  }
+
   // Input `phy` may be in ANY valid edge order: it is preordered internally
   // (preorder_edges_and_nodes), so callers need not preorder first.
   // The result is ALWAYS returned in preorder, on every path including the
@@ -130,6 +230,18 @@ namespace TreeTools {
     const intx root_node = n_tip + 1;
     
     if (!n_edge || !n_node || n_tip < 2) return phy;
+
+    // The "order" attribute may be wrong: ape::unroot() leaves it in place.
+    // Edges are validated regardless.
+    const bool nodes_in_preorder = phy.hasAttribute("order") &&
+      Rcpp::as<Rcpp::CharacterVector>(phy.attr("order"))[0] == "preorder";
+    if (outgroup > 0 && root_node <= max_node && outgroup != root_node &&
+        (outgroup <= n_tip || (nodes_in_preorder && outgroup <= max_node))) {
+      Rcpp::List rooted;
+      if (root_then_preorder(phy, outgroup, edge, root_node, rooted)) {
+        return rooted;
+      }
+    }
 
     const bool weighted = phy.containsElementNamed("edge.length");
     if (weighted) {

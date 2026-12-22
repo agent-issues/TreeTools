@@ -101,6 +101,10 @@ node_depth_unrooted <- function(parent, child, postorder, shortest) {
     .Call(`_TreeTools_node_depth_unrooted`, parent, child, postorder, shortest)
 }
 
+outgroup_ancestor <- function(edge, outgroup) {
+    .Call(`_TreeTools_outgroup_ancestor`, edge, outgroup)
+}
+
 path_lengths <- function(edge, weight, init_nas) {
     .Call(`_TreeTools_path_lengths`, edge, weight, init_nas)
 }
