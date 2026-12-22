@@ -340,7 +340,7 @@ KeepTipPreorder <- function(tree, tip) {
   
 #' @describeIn DropTip Faster version with no checks.
 #' Does not retain labels or edge weights.
-#' Edges must be listed in postorder.
+#' Edges must be listed in postorder, and are returned in [`Postorder()`].
 #' May crash if improper input is specified.
 #' @export
 KeepTipPostorder <- function(tree, tip) {
@@ -356,6 +356,9 @@ KeepTipPostorder <- function(tree, tip) {
     tree[["Nnode"]] <- dim(tree[["edge"]])[1] + 1L - sum(tip) 
     tree[["edge.length"]] <- NULL
     tree[["node.label"]] <- NULL
-    tree
+    # keep_tip() lists parents before children, so its output isn't in postorder
+    attr(tree, "order") <- NULL
+    attr(tree, "suborder") <- NULL
+    Postorder(tree)
   }
 }
