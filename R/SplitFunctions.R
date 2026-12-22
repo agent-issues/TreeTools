@@ -39,7 +39,7 @@ Subsplit <- function(splits, tips, keepAll = FALSE, unique = TRUE) {
     }
     ret
   } else {
-    allSplits <- as.Splits(as.logical(splits)[, tips])
+    allSplits <- as.Splits(as.logical(splits)[, tips, drop = FALSE])
     ret <- if (keepAll) allSplits else WithoutTrivialSplits(allSplits)
 
     # Return:

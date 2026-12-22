@@ -29,6 +29,43 @@ test_that("Subsplits", {
 
 })
 
+test_that("Subsplit() retains labels of a single split", {
+  oneSplit <- as.Splits(ape::read.tree(text = "((a, b, c, d), (e, f, g, h));"))
+  expect_length(oneSplit, 1)
+
+  all8 <- Subsplit(oneSplit, letters[1:8])
+  expect_equal(TipLabels(all8), letters[1:8])
+  expect_equal(names(all8), names(oneSplit))
+  expect_equal(as.logical(all8), as.logical(oneSplit))
+
+  # Subset by name and by index; order follows `tips`
+  abef <- Subsplit(oneSplit, c("f", "a", "e", "b"))
+  expect_equal(TipLabels(abef), c("f", "a", "e", "b"))
+  expect_equal(names(abef), names(oneSplit))
+  expect_equal(Subsplit(oneSplit, c(6, 1, 5, 2)), abef)
+  expect_equal(as.logical(abef), as.logical(oneSplit)[, c(6, 1, 5, 2),
+                                                      drop = FALSE])
+
+  # Labels that resemble the defaults must not be reordered
+  tLabels <- paste0("t", c(5, 2, 3, 1, 4, 6, 7, 8))
+  tSplit <- as.Splits(BalancedTree(tLabels))[[1]]
+  expect_equal(TipLabels(Subsplit(tSplit, tLabels)), tLabels)
+
+  # Trivial result
+  expect_length(Subsplit(oneSplit, letters[1:5]), 0)
+  expect_equal(TipLabels(Subsplit(oneSplit, letters[1:5], keepAll = TRUE)),
+               letters[1:5])
+})
+
+test_that("Subsplit() handles a single leaf", {
+  splits <- as.Splits(BalancedTree(letters[1:8]))
+  oneLeaf <- Subsplit(splits, "c", keepAll = TRUE, unique = FALSE)
+  expect_equal(NTip(oneLeaf), 1)
+  expect_equal(TipLabels(oneLeaf), "c")
+  expect_equal(names(oneLeaf), names(splits))
+  expect_length(Subsplit(splits, "c"), 0)
+})
+
 test_that("Bitwise logic works", {
   splits <- as.Splits(BalancedTree(8))
   splits2 <- as.Splits(PectinateTree(8))

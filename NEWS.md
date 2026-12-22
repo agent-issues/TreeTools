@@ -1,4 +1,10 @@
-# TreeTools 2.5.0.9000 (development) #
+# TreeTools 2.5.0.9001 (development) #
+
+## Bug fixes
+
+- `Subsplit()` retains leaf labels and split names when `splits` contains a
+  single split, and returns an object of the correct dimensions when `tips`
+  specifies a single leaf.
 
 ## Performance
 
