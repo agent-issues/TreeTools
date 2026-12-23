@@ -17,14 +17,14 @@
 #define SKIP_EDGE                                              \
 GET_NEW_NO(parent);                                            \
 new_no[child] = new_no[parent];                                \
-if (rm_root && parent <= root_placeholder) {                   \
-  root_placeholder = child;                                    \
-}
+at_root[child] = at_root[parent]
 
 
 namespace TreeTools {
   // entry 0, 1... of keep is TRUE if leaf "1", "2"... should be retained, 
   // false otherwise.
+  // Edges must be listed such that each edge precedes its descendants, as in
+  // preorder or reversed postorder. The edges returned obey the same condition.
   // [[Rcpp::export]]
   inline Rcpp::IntegerMatrix keep_tip (
       const Rcpp::IntegerMatrix edge,
@@ -97,9 +97,11 @@ namespace TreeTools {
     }
   #endif
     
-    // Keep unrooted trees unrooted
+    // Keep unrooted trees unrooted.
+    // `next_no` currently counts the leaves kept.  If only two remain, both are
+    // children of the root, so there is no internal edge to remove.
     const bool rooted = root_edges == 2;
-    bool rm_root = !rooted && n_child[new_root] == 2;
+    bool rm_root = !rooted && n_child[new_root] == 2 && next_no > 2;
   #ifdef TTDEBUG
     RCOUT << " > Originally " << (rooted ? "" : "un") << "rooted; "
           << "new root " << new_root << " has " << n_child[new_root]
@@ -111,7 +113,9 @@ namespace TreeTools {
     
     // *** Initialize preorder traversal *** //
     int writing_edge = -1;
-    int root_placeholder = root_node;
+    // at_root[i] is true if vertex i coincides with the root of the reduced tree
+    auto at_root = std::make_unique<bool[]>(all_nodes);
+    at_root[new_root] = true;
     Rcpp::IntegerMatrix ret(kept_edges, 2);
     
     for (int i = 0; i != start_edge; ++i) {
@@ -128,16 +132,16 @@ namespace TreeTools {
                 << ": \"" << new_no[parent] << "\"\n";
   #endif
         } else {
-          if (n_child[root_node] == 1) {
-            // Skip this dangling root edge, but mark root as ready to retain
+          if (child == new_root) {
+            // Skip this dangling root edge
   #ifdef TTDEBUG
             RCOUT << " x Skip dangling root edge " << edge(i, 0) << "-"
                   << edge(i, 1) << ".\n";
   #endif
-            SKIP_EDGE;
-            n_child[root_node] = RETAIN;
+            GET_NEW_NO(parent);
+            new_no[child] = new_no[parent];
           } else if (rm_root
-                       && parent <= root_placeholder
+                       && at_root[parent]
                        && child > n_tip) {
                        // This is the duplicated root edge
                        rm_root = false; // We will not write it

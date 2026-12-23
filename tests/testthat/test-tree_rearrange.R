@@ -260,10 +260,10 @@ test_that("RootTree() & UnrootTree() retain edge lengths", {
   attr(bal7, "order") <- NULL
   expect_equal(RootTree(bal7, 1:4),
                structure(bal7, order = "preorder"))
-  expect_equal(RootTree(RootTree(bal7, 1), 1:4),
-               structure(bal7, order = "preorder"))
   exp <- structure(bal7, order = "preorder")
   exp$edge.length = 10 * c(1 + 8, 2:7, 0, 9:12)
+  # Moving the root combines the edges either side of its original position
+  expect_equal(RootTree(RootTree(bal7, 1), 1:4), exp)
   expect_equal(RootTree(UnrootTree(bal7), 1:4), exp)
 })
 

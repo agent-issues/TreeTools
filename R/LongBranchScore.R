@@ -36,8 +36,15 @@ LongBranch <- function(tree) {
   UseMethod("LongBranch")
 }
 
-#' @importFrom ape cophenetic.phylo
-#' @importFrom stats cophenetic
+# Sum of path lengths from each leaf to every other leaf
+.PatristicSums <- function(tree) {
+  tree <- Preorder(tree)
+  
+  # Return:
+  setNames(patristic_sums(tree[["edge"]], tree[["edge.length"]]),
+           tree[["tip.label"]])
+}
+
 #' @export
 LongBranch.phylo <- function(tree) {
   if (is.null(tree[["edge.length"]])) {
@@ -45,8 +52,7 @@ LongBranch.phylo <- function(tree) {
     return(NULL)
   }
   
-  patristic <- cophenetic(tree)
-  pairs <- colSums(patristic)
+  pairs <- .PatristicSums(tree)
   
   # Mean pairwise distance of taxon i to all other taxa in tree
   pdi <- pairs # / (length(pairs) - 1) cancels

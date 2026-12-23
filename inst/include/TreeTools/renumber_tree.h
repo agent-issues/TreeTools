@@ -2,6 +2,7 @@
 #define TreeTools_renumber_tree_
 
 #include <array>
+#include <cstdint> /* for uint32_t */
 #include <cstdio>
 #include <cstdlib> /* for calloc */
 #include <memory> /* for unique_ptr */
@@ -69,6 +70,45 @@ struct TreeData {
   }
 };
 
+// Kept out of line so that error handling doesn't slow the loops that check edges
+[[noreturn]] inline void stop_bad_vertex() {
+  Rcpp::stop("Invalid tree: vertices must be numbered from 1 to "
+             "(number of edges + 1)");
+}
+
+[[noreturn]] inline void stop_two_parents(const int32 child) {
+  Rcpp::stop("Invalid tree: vertex %d has more than one parent", child);
+}
+
+inline bool is_vertex(const int32 i, const int32 node_limit) {
+  // Subtract as unsigned: zero and negative values wrap to large numbers
+  return static_cast<uint32_t>(i) - 1U < static_cast<uint32_t>(node_limit) - 1U;
+}
+
+// A tree with n edges has n + 1 vertices, all but the root with one parent.
+// If any vertex has two parents, then more than one must have none.
+// Together with check_connected(), this establishes that the edges form a tree.
+inline void check_single_root(const int32 n_root, const int* child,
+                              const int32 n_edge) {
+  if (n_root == 1) {
+    return;
+  }
+  std::vector<char> seen(n_edge + 2);
+  for (int32 i = 0; i < n_edge; ++i) {
+    if (seen[child[i]]) {
+      stop_two_parents(child[i]);
+    }
+    seen[child[i]] = 1;
+  }
+}
+
+// Edges that a traversal from the root doesn't reach must form a cycle.
+inline void check_connected(const TreeData& data, const int32 edges_visited) {
+  if (edges_visited != data.n_edge) {
+    Rcpp::stop("Invalid tree: not all edges are connected to the root");
+  }
+}
+
 struct Frame {
   int32 node;
   int32 parent_label;
@@ -83,17 +123,19 @@ struct PreorderState {
   int32 next_label;
   int32 n_tip;
   int32 root_node;
-  Rcpp::IntegerMatrix& ret_edges;
+  int* ret_parent;
+  int* ret_child;
   
   PreorderState(TreeData& d, int32 nt, int32 rn, Rcpp::IntegerMatrix& edges)
     : data(d), next_edge(0), next_label(nt + 2), n_tip(nt),
-      root_node(rn), ret_edges(edges) {}
+      root_node(rn), ret_parent(edges.begin()),
+      ret_child(edges.begin() + d.n_edge) {}
 };
 
 template<bool HasWeights>
 inline void traverse_preorder(PreorderState& state,
                               const double* wt_above = nullptr,
-                              Rcpp::NumericVector* ret_weights = nullptr) {
+                              double* ret_weights = nullptr) {
   // Use a fixed-size stack for most trees to avoid heap allocation
   constexpr size_t STACK_SIZE = 128;
   std::array<Frame, STACK_SIZE> fast_stack;
@@ -134,12 +176,21 @@ inline void traverse_preorder(PreorderState& state,
     return use_heap ? heap_stack.empty() : stack_pos == 0;
   };
   
+  // Local copies spare the compiler from reloading members after each write
+  const int32* const n_children = state.data.n_children;
+  const int32* const children_start_idx = state.data.children_start_idx;
+  const int32* const children_data = state.data.children_data;
+  int* const ret_parent = state.ret_parent;
+  int* const ret_child = state.ret_child;
+  int32 next_edge = state.next_edge;
+  int32 next_label = state.next_label;
+  
   // Initialize with root
-  int32 child_count = state.data.n_children[state.root_node];
+  int32 child_count = n_children[state.root_node];
   if (child_count > 0) {
     push_frame({state.root_node, state.n_tip + 1, 0, child_count,
-               state.data.children_data + 
-                 state.data.children_start_idx[state.root_node]});
+               children_data + 
+                 children_start_idx[state.root_node]});
   }
   
   while (!empty()) {
@@ -152,28 +203,31 @@ inline void traverse_preorder(PreorderState& state,
     
     int32 child_node = top.node_children[top.child_index];
     
-    state.ret_edges(state.next_edge, 0) = top.parent_label;
+    ret_parent[next_edge] = top.parent_label;
     
     if constexpr (HasWeights) {
-      (*ret_weights)[state.next_edge] = wt_above[child_node];
+      ret_weights[next_edge] = wt_above[child_node];
     }
     
-    if (state.data.n_children[child_node] == 0) {
+    if (n_children[child_node] == 0) {
       // Leaf node
-      state.ret_edges(state.next_edge, 1) = child_node;
-      ++state.next_edge;
+      ret_child[next_edge] = child_node;
+      ++next_edge;
       ++top.child_index;
     } else {
       // Internal node
-      int32 child_label = state.next_label++;
-      state.ret_edges(state.next_edge, 1) = child_label;
-      ++state.next_edge;
+      int32 child_label = next_label++;
+      ret_child[next_edge] = child_label;
+      ++next_edge;
       ++top.child_index;
       
-      push_frame({child_node, child_label, 0, state.data.n_children[child_node],
-                 state.data.children_data + state.data.children_start_idx[child_node]});
+      push_frame({child_node, child_label, 0, n_children[child_node],
+                 children_data + children_start_idx[child_node]});
     }
   }
+  
+  state.next_edge = next_edge;
+  state.next_label = next_label;
 }
 
 // Separate functions to avoid template bloat in the setup code
@@ -188,57 +242,74 @@ inline Rcpp::IntegerMatrix preorder_unweighted_impl(
     Rcpp::stop("Length of parent and child must match");
   }
   
+  const int* parent_ptr = parent.begin();
+  const int* child_ptr = child.begin();
   TreeData data(n_edge);
+  // Local copies spare the compiler from reloading members after each write
+  const int32 node_limit = data.node_limit;
+  int32* const parent_of = data.parent_of;
+  int32* const n_children = data.n_children;
+  int32* const smallest_desc = data.smallest_desc;
+  int32* const children_start_idx = data.children_start_idx;
+  int32* const children_data = data.children_data;
   int32 root_node = 0;
   int32 n_tip = 0;
   
   for (int32 i = n_edge; i--; ) {
-    const int32 child_i = child[i];
-    const int32 parent_i = parent[i];
-    data.parent_of[child_i] = parent_i;
-    ++data.n_children[parent_i];
+    const int32 child_i = child_ptr[i];
+    const int32 parent_i = parent_ptr[i];
+    if (!is_vertex(parent_i, node_limit) || !is_vertex(child_i, node_limit)) {
+      stop_bad_vertex();
+    }
+    parent_of[child_i] = parent_i;
+    ++n_children[parent_i];
   }
   
+  int32 n_root = 0;
   int32 current_idx = 0;
-  for (int32 i = 1; i < data.node_limit; i++) {
-    if (!data.parent_of[i]) {
+  for (int32 i = 1; i < node_limit; i++) {
+    if (!parent_of[i]) {
       root_node = i;
+      ++n_root;
     }
-    if (!data.n_children[i]) {
+    if (!n_children[i]) {
       ++n_tip;
     } else {
-      data.children_start_idx[i] = current_idx;
-      current_idx += data.n_children[i];
+      children_start_idx[i] = current_idx;
+      current_idx += n_children[i];
     }
   }
+  
+  check_single_root(n_root, child_ptr, n_edge);
   
   for (int32 tip = 1; tip < n_tip + 1; ++tip) {
-    data.smallest_desc[tip] = tip;
-    int32 parent_node = data.parent_of[tip];
-    while (parent_node && !data.smallest_desc[parent_node]) {
-      data.smallest_desc[parent_node] = tip;
-      parent_node = data.parent_of[parent_node];
+    smallest_desc[tip] = tip;
+    int32 parent_node = parent_of[tip];
+    while (parent_node && !smallest_desc[parent_node]) {
+      smallest_desc[parent_node] = tip;
+      parent_node = parent_of[parent_node];
     }
   }
   
-  std::fill(data.n_children, data.n_children + data.node_limit, 0);
+  std::fill(n_children, n_children + node_limit, 0);
   for (int32 i = 0; i < n_edge; ++i) {
-    int32 p = parent[i];
-    int32 insert_pos = data.children_start_idx[p] + data.n_children[p];
-    data.children_data[insert_pos] = child[i];
-    ++data.n_children[p];
+    int32 p = parent_ptr[i];
+    int32 insert_pos = children_start_idx[p] + n_children[p];
+    children_data[insert_pos] = child_ptr[i];
+    ++n_children[p];
   }
   
-  for (int32 node = n_tip + 1; node < data.node_limit; ++node) {
-    int32* node_children = data.children_data + data.children_start_idx[node];
-    insertion_sort_by_smallest(node_children, data.n_children[node],
-                               data.smallest_desc);
+  for (int32 node = n_tip + 1; node < node_limit; ++node) {
+    int32* node_children = children_data + children_start_idx[node];
+    insertion_sort_by_smallest(node_children, n_children[node],
+                               smallest_desc);
   }
   
   Rcpp::IntegerMatrix ret_edges(n_edge, 2);
   PreorderState state(data, n_tip, root_node, ret_edges);
   
   traverse_preorder<false>(state);
+  check_connected(data, state.next_edge);
   
   return ret_edges;
 }
@@ -253,62 +324,80 @@ inline std::pair<Rcpp::IntegerMatrix, Rcpp::NumericVector> preorder_weighted_imp
     Rcpp::stop("Length mismatch");
   }
   
+  const int* parent_ptr = parent.begin();
+  const int* child_ptr = child.begin();
+  const double* weight_ptr = weights.begin();
   TreeData data(n_edge);
-  std::vector<double> wt_above_storage(data.node_limit);
+  // Local copies spare the compiler from reloading members after each write
+  const int32 node_limit = data.node_limit;
+  int32* const parent_of = data.parent_of;
+  int32* const n_children = data.n_children;
+  int32* const smallest_desc = data.smallest_desc;
+  int32* const children_start_idx = data.children_start_idx;
+  int32* const children_data = data.children_data;
+  std::vector<double> wt_above_storage(node_limit);
   int32 root_node = 0;
   int32 n_tip = 0;
   
   // Setup with weights
   for (int32 i = n_edge; i--; ) {
-    const int32 child_i = child[i];
-    const int32 parent_i = parent[i];
-    data.parent_of[child_i] = parent_i;
-    ++data.n_children[parent_i];
-    wt_above_storage[child_i] = weights[i];
+    const int32 child_i = child_ptr[i];
+    const int32 parent_i = parent_ptr[i];
+    if (!is_vertex(parent_i, node_limit) || !is_vertex(child_i, node_limit)) {
+      stop_bad_vertex();
+    }
+    parent_of[child_i] = parent_i;
+    ++n_children[parent_i];
+    wt_above_storage[child_i] = weight_ptr[i];
   }
   
   // ... rest of setup same as unweighted ...
+  int32 n_root = 0;
   int32 current_idx = 0;
-  for (int32 i = 1; i < data.node_limit; i++) {
-    if (!data.parent_of[i]) {
+  for (int32 i = 1; i < node_limit; i++) {
+    if (!parent_of[i]) {
       root_node = i;
+      ++n_root;
     }
-    if (!data.n_children[i]) {
+    if (!n_children[i]) {
       ++n_tip;
     } else {
-      data.children_start_idx[i] = current_idx;
-      current_idx += data.n_children[i];
+      children_start_idx[i] = current_idx;
+      current_idx += n_children[i];
     }
   }
+  
+  check_single_root(n_root, child_ptr, n_edge);
   
   for (int32 tip = 1; tip < n_tip + 1; ++tip) {
-    data.smallest_desc[tip] = tip;
-    int32 parent_node = data.parent_of[tip];
-    while (parent_node && !data.smallest_desc[parent_node]) {
-      data.smallest_desc[parent_node] = tip;
-      parent_node = data.parent_of[parent_node];
+    smallest_desc[tip] = tip;
+    int32 parent_node = parent_of[tip];
+    while (parent_node && !smallest_desc[parent_node]) {
+      smallest_desc[parent_node] = tip;
+      parent_node = parent_of[parent_node];
     }
   }
   
-  std::fill(data.n_children, data.n_children + data.node_limit, 0);
+  std::fill(n_children, n_children + node_limit, 0);
   for (int32 i = 0; i < n_edge; ++i) {
-    int32 p = parent[i];
-    int32 insert_pos = data.children_start_idx[p] + data.n_children[p];
-    data.children_data[insert_pos] = child[i];
-    ++data.n_children[p];
+    int32 p = parent_ptr[i];
+    int32 insert_pos = children_start_idx[p] + n_children[p];
+    children_data[insert_pos] = child_ptr[i];
+    ++n_children[p];
   }
   
-  for (int32 node = n_tip + 1; node < data.node_limit; ++node) {
-    int32* node_children = data.children_data + data.children_start_idx[node];
-    insertion_sort_by_smallest(node_children, data.n_children[node],
-                               data.smallest_desc);
+  for (int32 node = n_tip + 1; node < node_limit; ++node) {
+    int32* node_children = children_data + children_start_idx[node];
+    insertion_sort_by_smallest(node_children, n_children[node],
+                               smallest_desc);
   }
   
   Rcpp::IntegerMatrix ret_edges(n_edge, 2);
   Rcpp::NumericVector ret_weights(n_edge);
   PreorderState state(data, n_tip, root_node, ret_edges);
   
-  traverse_preorder<true>(state, wt_above_storage.data(), &ret_weights);
+  traverse_preorder<true>(state, wt_above_storage.data(), ret_weights.begin());
+  check_connected(data, state.next_edge);
   
   return std::make_pair(ret_edges, ret_weights);
 }
@@ -385,27 +474,56 @@ inline std::pair<Rcpp::IntegerMatrix, Rcpp::NumericVector> preorder_weighted_pai
     
     constexpr int32 STACK_THRESHOLD = 2048;
     SmallBuffer<int32, STACK_THRESHOLD> missing_children(node_limit + 1);
-    SmallBuffer<char, STACK_THRESHOLD> matched(n_edge);
+    
+    const int* parent_of = edge.begin();
+    const int* child_of = parent_of + n_edge;
     
     // Count children
     int32* mc = missing_children.data();
-    char*   m = matched.data();
     for (int32 i = 0; i < n_edge; ++i) {
-      ++mc[edge[i]];
+      const int32 parent = parent_of[i];
+      if (!is_vertex(parent, node_limit + 1) ||
+          !is_vertex(child_of[i], node_limit + 1)) {
+        stop_bad_vertex();
+      }
+      ++mc[parent];
     }
     
     int32 found = 0;
     Rcpp::IntegerVector ret(n_edge);
+    int* const order = ret.begin();
     
-    do {
-      for (int32 i = n_edge; i--;) {
-        if (!m[i] && !mc[edge[i + n_edge]]) {
-          m[i] = true;
-          --mc[edge[i]];
-          ret[found++] = i + 1;
+    // First pass. Edges whose child isn't yet ready are held, still in
+    // decreasing sequence, at the start of `waiting`.
+    SmallBuffer<int32, STACK_THRESHOLD> waiting_edges(n_edge);
+    int32* const waiting = waiting_edges.data();
+    int32 n_waiting = 0;
+    for (int32 i = n_edge; i--;) {
+      if (mc[child_of[i]]) {
+        waiting[n_waiting++] = i;
+      } else {
+        --mc[parent_of[i]];
+        order[found++] = i + 1;
+      }
+    }
+    
+    // Later passes visit only the edges that are still waiting
+    while (n_waiting) {
+      int32 still_waiting = 0;
+      for (int32 j = 0; j < n_waiting; ++j) {
+        const int32 i = waiting[j];
+        if (mc[child_of[i]]) {
+          waiting[still_waiting++] = i;
+        } else {
+          --mc[parent_of[i]];
+          order[found++] = i + 1;
         }
       }
-    } while (found != n_edge);
+      if (still_waiting == n_waiting) {
+        Rcpp::stop("Invalid tree: edges form a cycle");
+      }
+      n_waiting = still_waiting;
+    }
     
     return ret;
   }

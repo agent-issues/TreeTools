@@ -39,7 +39,7 @@ Subsplit <- function(splits, tips, keepAll = FALSE, unique = TRUE) {
     }
     ret
   } else {
-    allSplits <- as.Splits(as.logical(splits)[, tips])
+    allSplits <- as.Splits(as.logical(splits)[, tips, drop = FALSE])
     ret <- if (keepAll) allSplits else WithoutTrivialSplits(allSplits)
 
     # Return:
@@ -90,7 +90,7 @@ WithoutTrivialSplits <- function(splits, nTip = attr(splits, "nTip")) {
 #' @param splits2 A second `Splits` object.
 #'
 #' @return `CompatibleSplits` returns a logical matrix specifying whether each
-#' split in `splits` is compatible with each split in `splits2`.
+#' split in `splits` (rows) is compatible with each split in `splits2` (columns).
 #'
 #' @examples
 #' splits <- as.Splits(BalancedTree(8))
@@ -107,8 +107,16 @@ CompatibleSplits <- function(splits, splits2) {
   splits <- as.Splits(splits)
   nTip <- attr(splits, "nTip")
   splits2 <- as.Splits(splits2, splits)
-  apply(splits2, 1, function(split)
+  ret <- apply(splits2, 1, function(split)
     apply(splits, 1, .CompatibleSplit, split, nTip))
+  
+  # `apply()` drops dimensions if `splits` contains fewer than two splits
+  names1 <- names(splits)
+  names2 <- names(splits2)
+  matrix(as.logical(ret), length(splits), length(splits2),
+         dimnames = if (!is.null(names1) || !is.null(names2)) {
+           list(names1, names2)
+         })
 }
 
 #' @param a,b [Raw][raw] representations of splits, from a row of a `Splits`
@@ -120,7 +128,8 @@ CompatibleSplits <- function(splits, splits2) {
 #' @export
 .CompatibleSplit <- function(a, b, nTip) {
   rawMask <- if (nTip %% 8L) {
-    as.raw(c(2 ^ (nTip %% 8L) - 1L, rep.int(255L, nTip %/% 8)))
+    # Leaves are packed from the first byte, so the last is incomplete
+    as.raw(c(rep.int(255L, nTip %/% 8L), 2 ^ (nTip %% 8L) - 1L))
   } else {
     rep.int(as.raw(255), nTip %/% 8L)
   }

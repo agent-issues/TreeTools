@@ -116,20 +116,22 @@ DropTip.phylo <- function(tree, tip, preorder = TRUE, check = TRUE) {
     weights <- tree[["edge.length"]]
     keep <- !drop
     nodeLabel <- tree[["node.label"]]
-    if (!is.null(weights)) {
-      original <- PathLengths(tree, fullMatrix = TRUE)
-    }
     if (!is.null(weights) || !is.null(nodeLabel)) {
-      verts <- KeptVerts(tree, keep)
-      tree[["node.label"]] <- nodeLabel[verts[-seq_len(nTip)]]
+      kept <- kept_vertices(tree[["edge"]], keep)
+      verts <- which(kept[-1] > 1L)
+      if (!is.null(nodeLabel)) {
+        tree[["node.label"]] <- nodeLabel[verts[-seq_len(sum(keep))] - nTip]
+      }
+      if (!is.null(weights)) {
+        lengths <- kept_lengths(tree[["edge"]], weights, kept)
+      }
     }
     tree[["edge"]] <- keep_tip(tree[["edge"]], keep)
     tree[["tip.label"]] <- labels[keep]
     tree[["Nnode"]] <- dim(tree[["edge"]])[1] + 1L - sum(keep)
     
     if (!is.null(weights)) {
-      newVerts <- matrix(which(verts)[tree[["edge"]]], ncol = 2L)
-      tree[["edge.length"]] <- original[newVerts]
+      tree[["edge.length"]] <- lengths[verts[tree[["edge"]][, 2]]]
     }
   }
   
@@ -330,13 +332,15 @@ KeepTipPreorder <- function(tree, tip) {
     tree[["edge"]] <- keep_tip(tree[["edge"]], tip)
     tree[["tip.label"]] <- as.character(which(tip))
     tree[["Nnode"]] <- dim(tree[["edge"]])[1] + 1L - sum(tip) 
+    tree[["edge.length"]] <- NULL
+    tree[["node.label"]] <- NULL
     tree
   }
 }
   
 #' @describeIn DropTip Faster version with no checks.
 #' Does not retain labels or edge weights.
-#' Edges must be listed in postorder.
+#' Edges must be listed in postorder, and are returned in [`Postorder()`].
 #' May crash if improper input is specified.
 #' @export
 KeepTipPostorder <- function(tree, tip) {
@@ -350,6 +354,11 @@ KeepTipPostorder <- function(tree, tip) {
     tree[["edge"]] <- keep_tip(edge[dim(edge)[1]:1, ], tip)
     tree[["tip.label"]] <- tree[["tip.label"]][tip]
     tree[["Nnode"]] <- dim(tree[["edge"]])[1] + 1L - sum(tip) 
-    tree
+    tree[["edge.length"]] <- NULL
+    tree[["node.label"]] <- NULL
+    # keep_tip() lists parents before children, so its output isn't in postorder
+    attr(tree, "order") <- NULL
+    attr(tree, "suborder") <- NULL
+    Postorder(tree)
   }
 }

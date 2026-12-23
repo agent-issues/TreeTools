@@ -261,6 +261,19 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// kept_lengths
+NumericVector kept_lengths(const IntegerMatrix edge, const NumericVector weight, const IntegerVector kept);
+RcppExport SEXP _TreeTools_kept_lengths(SEXP edgeSEXP, SEXP weightSEXP, SEXP keptSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const IntegerMatrix >::type edge(edgeSEXP);
+    Rcpp::traits::input_parameter< const NumericVector >::type weight(weightSEXP);
+    Rcpp::traits::input_parameter< const IntegerVector >::type kept(keptSEXP);
+    rcpp_result_gen = Rcpp::wrap(kept_lengths(edge, weight, kept));
+    return rcpp_result_gen;
+END_RCPP
+}
 // match_clades
 IntegerVector match_clades(const IntegerMatrix x_edge, const IntegerMatrix t_edge, const IntegerVector tip_match, const bool edges);
 RcppExport SEXP _TreeTools_match_clades(SEXP x_edgeSEXP, SEXP t_edgeSEXP, SEXP tip_matchSEXP, SEXP edgesSEXP) {
@@ -326,6 +339,18 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// outgroup_ancestor
+IntegerVector outgroup_ancestor(const IntegerMatrix edge, const IntegerVector outgroup);
+RcppExport SEXP _TreeTools_outgroup_ancestor(SEXP edgeSEXP, SEXP outgroupSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const IntegerMatrix >::type edge(edgeSEXP);
+    Rcpp::traits::input_parameter< const IntegerVector >::type outgroup(outgroupSEXP);
+    rcpp_result_gen = Rcpp::wrap(outgroup_ancestor(edge, outgroup));
+    return rcpp_result_gen;
+END_RCPP
+}
 // path_lengths
 NumericMatrix path_lengths(const IntegerMatrix edge, const DoubleVector weight, const LogicalVector init_nas);
 RcppExport SEXP _TreeTools_path_lengths(SEXP edgeSEXP, SEXP weightSEXP, SEXP init_nasSEXP) {
@@ -336,6 +361,18 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< const DoubleVector >::type weight(weightSEXP);
     Rcpp::traits::input_parameter< const LogicalVector >::type init_nas(init_nasSEXP);
     rcpp_result_gen = Rcpp::wrap(path_lengths(edge, weight, init_nas));
+    return rcpp_result_gen;
+END_RCPP
+}
+// patristic_sums
+NumericVector patristic_sums(const IntegerMatrix edge, const NumericVector weight);
+RcppExport SEXP _TreeTools_patristic_sums(SEXP edgeSEXP, SEXP weightSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const IntegerMatrix >::type edge(edgeSEXP);
+    Rcpp::traits::input_parameter< const NumericVector >::type weight(weightSEXP);
+    rcpp_result_gen = Rcpp::wrap(patristic_sums(edge, weight));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -620,12 +657,15 @@ static const R_CallMethodDef CallEntries[] = {
     {"_TreeTools_edge_to_mixed_base", (DL_FUNC) &_TreeTools_edge_to_mixed_base, 3},
     {"_TreeTools_mixed_base_to_parent", (DL_FUNC) &_TreeTools_mixed_base_to_parent, 2},
     {"_TreeTools_kept_vertices", (DL_FUNC) &_TreeTools_kept_vertices, 2},
+    {"_TreeTools_kept_lengths", (DL_FUNC) &_TreeTools_kept_lengths, 3},
     {"_TreeTools_match_clades", (DL_FUNC) &_TreeTools_match_clades, 4},
     {"_TreeTools_node_label_order", (DL_FUNC) &_TreeTools_node_label_order, 3},
     {"_TreeTools_minimum_spanning_tree", (DL_FUNC) &_TreeTools_minimum_spanning_tree, 1},
     {"_TreeTools_n_cherries_wrapper", (DL_FUNC) &_TreeTools_n_cherries_wrapper, 3},
     {"_TreeTools_node_depth_unrooted", (DL_FUNC) &_TreeTools_node_depth_unrooted, 4},
+    {"_TreeTools_outgroup_ancestor", (DL_FUNC) &_TreeTools_outgroup_ancestor, 2},
     {"_TreeTools_path_lengths", (DL_FUNC) &_TreeTools_path_lengths, 3},
+    {"_TreeTools_patristic_sums", (DL_FUNC) &_TreeTools_patristic_sums, 2},
     {"_TreeTools_renumber_tips_batch", (DL_FUNC) &_TreeTools_renumber_tips_batch, 4},
     {"_TreeTools_renumber_tips_to", (DL_FUNC) &_TreeTools_renumber_tips_to, 2},
     {"_TreeTools_splitlist_contents", (DL_FUNC) &_TreeTools_splitlist_contents, 2},

@@ -26,7 +26,7 @@ object.}
 }
 \value{
 \code{CompatibleSplits} returns a logical matrix specifying whether each
-split in \code{splits} is compatible with each split in \code{splits2}.
+split in \code{splits} (rows) is compatible with each split in \code{splits2} (columns).
 
 \code{.CompatibleSplit} returns a logical vector stating whether splits
 are compatible.

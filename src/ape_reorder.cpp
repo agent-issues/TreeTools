@@ -1,31 +1,176 @@
 #include <Rcpp/Lightest>
+#include <vector>
 #include "ape_reorder.h"
 using namespace Rcpp;
 
+static void check_lengths(const IntegerVector& n_tips,
+                          const IntegerVector& parent,
+                          const IntegerVector& child,
+                          const IntegerVector& n_edges) {
+  if (n_tips.size() != 1 || n_edges.size() != 1 || n_edges[0] < 0 ||
+      parent.size() != n_edges[0] || child.size() != n_edges[0]) {
+    stop("`nEdge` must match the length of `parent` and `child`");
+  }
+  if (n_tips[0] < 1 || n_tips[0] > n_edges[0]) {
+    stop("`nTip` must be between 1 and the number of edges");
+  }
+}
+
+static inline void check_vertices(const int parent, const int child,
+                                  const int n_tip, const int n_edge) {
+  if (parent <= n_tip || parent > n_edge + 1 ||
+      child < 1 || child > n_edge + 1) {
+    stop("Invalid tree: vertices must be numbered from 1 to "
+         "(number of edges + 1), with leaves first");
+  }
+}
+
+[[noreturn]] static void stop_too_many_parents(const int vertex) {
+  stop("Invalid tree: vertex %d has too many parents", vertex);
+}
+
+// ape's pruningwise algorithm assumes that edges form a tree whose root is
+// numbered n_tip + 1, and may crash or loop forever if they do not.
+static void check_tree(const IntegerVector& n_tips, const IntegerVector& parent,
+                       const IntegerVector& child, const IntegerVector& n_edges) {
+  check_lengths(n_tips, parent, child, n_edges);
+  const int n_edge = n_edges[0];
+  const int n_vert = n_edge + 1;
+  const int n_tip = n_tips[0];
+  const int root = n_tip + 1;
+  
+  std::vector<int> parent_of(n_vert + 1);
+  for (int i = 0; i != n_edge; ++i) {
+    check_vertices(parent[i], child[i], n_tip, n_edge);
+    if (child[i] == root || parent_of[child[i]]) {
+      stop_too_many_parents(child[i]);
+    }
+    parent_of[child[i]] = parent[i];
+  }
+  
+  // Follow each path rootwards until it meets a vertex known to reach the root
+  std::vector<int> seen_from(n_vert + 1);
+  for (int vert = 1; vert <= n_vert; ++vert) {
+    int v = vert;
+    while (v != root && !seen_from[v]) {
+      seen_from[v] = vert;
+      v = parent_of[v];
+    }
+    if (v != root && seen_from[v] == vert) {
+      stop("Invalid tree: edges form a cycle");
+    }
+  }
+}
+
+// Edge order in which ape::reorder.phylo() would list the edges of a tree.
+// Written without recursion, which overflows the C stack on deep trees, and with
+// storage linear in the number of edges.
+//
+// Edges are only followed from the root, and no vertex is entered twice, so
+// this ends whatever the input; it visits every edge only if they form a tree.
 // [[Rcpp::export]]
 IntegerVector ape_neworder_phylo(IntegerVector n_tips, IntegerVector parent,
                                  IntegerVector child, IntegerVector n_edges,
                                  IntegerVector order) {
-  IntegerVector neworder(parent.size() * 2);
+  check_lengths(n_tips, parent, child, n_edges);
+  if (order.size() != 1 || (order[0] != 1 && order[0] != 2)) {
+    stop("`whichwise` must be 1 (cladewise) or 2 (postorder)");
+  }
+  const int n_edge = n_edges[0];
+  const int n_tip = n_tips[0];
+  const int root = n_tip + 1;
+  const int* parent_of = parent.begin();
+  const int* child_of = child.begin();
   
-  ape_neworder_phylo(
-    reinterpret_cast<int*>(n_tips.begin()),
-    reinterpret_cast<int*>(parent.begin()),
-    reinterpret_cast<int*>(child.begin()),
-    reinterpret_cast<int*>(n_edges.begin()),
-    reinterpret_cast<int*>(neworder.begin()),
-    reinterpret_cast<int*>(order.begin())
-  );
+  // Edges leading from `node` are linked in order: first[node], next[edge]...
+  constexpr int none = -1;
+  std::vector<int> first(n_edge + 2, none);
+  std::vector<int> next(n_edge);
+  std::vector<char> has_parent(n_edge + 2);
+  for (int i = n_edge; i--; ) {
+    const int pa = parent_of[i];
+    const int ch = child_of[i];
+    check_vertices(pa, ch, n_tip, n_edge);
+    if (has_parent[ch] || ch == root) {
+      stop_too_many_parents(ch);
+    }
+    has_parent[ch] = 1;
+    next[i] = first[pa];
+    first[pa] = i;
+  }
   
-  return neworder;
+  IntegerVector ret(n_edge);
+  int* neworder = ret.begin();
+  int visited = 0;
+  std::vector<int> todo; // Edges whose later siblings are yet to be visited
+  todo.reserve(64);
+  
+  if (order[0] == 1) {
+    for (int edge = first[root]; ; ) {
+      if (edge == none) {
+        if (todo.empty()) break;
+        edge = next[todo.back()];
+        todo.pop_back();
+        continue;
+      }
+      neworder[visited++] = edge + 1;
+      const int below = first[child_of[edge]];
+      if (below == none) {
+        edge = next[edge];
+      } else {
+        todo.push_back(edge);
+        edge = below;
+      }
+    }
+  } else {
+    // List nodes in cladewise order, filling the result from its end
+    int node = root;
+    int edge = none;
+    for (;;) {
+      if (node) {
+        int n_child = 0;
+        for (int i = first[node]; i != none; i = next[i]) {
+          ++n_child;
+        }
+        visited += n_child;
+        int position = n_edge - visited;
+        for (int i = first[node]; i != none; i = next[i]) {
+          neworder[position++] = i + 1;
+        }
+        edge = first[node];
+        node = 0;
+      }
+      while (edge != none && first[child_of[edge]] == none) {
+        edge = next[edge];
+      }
+      if (edge != none) {
+        node = child_of[edge];
+        todo.push_back(edge);
+      } else if (todo.empty()) {
+        break;
+      } else {
+        edge = next[todo.back()];
+        todo.pop_back();
+      }
+    }
+  }
+  
+  if (visited != n_edge) {
+    stop("Invalid tree: edges form a cycle");
+  }
+  return ret;
 }
-  
+
 // [[Rcpp::export]]
 IntegerVector ape_neworder_pruningwise(
     IntegerVector n_tips, IntegerVector n_node, 
     IntegerVector parent, IntegerVector child,
     IntegerVector n_edges) {
-  IntegerVector neworder(parent.size() * 2);
+  check_tree(n_tips, parent, child, n_edges);
+  if (n_node.size() != 1 || n_node[0] != n_edges[0] - n_tips[0] + 1) {
+    stop("`nNode` must match the number of internal nodes");
+  }
+  IntegerVector neworder(n_edges[0]);
   
   ape_neworder_pruningwise(
     reinterpret_cast<int*>(n_tips.begin()),

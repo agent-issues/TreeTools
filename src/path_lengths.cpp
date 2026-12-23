@@ -70,3 +70,58 @@ NumericMatrix path_lengths(const IntegerMatrix edge, const DoubleVector weight,
   
   return ret;
 }
+
+// Sum of path lengths from each leaf to every other leaf, in linear time.
+// Moving from a parent to its child along an edge of length `w` brings the
+// leaves below the edge closer by `w`, and takes all others further by `w`.
+//
+// edge must be a two-column edge matrix in preorder, with leaves numbered from
+// one and the root numbered n_tip + 1
+// [[Rcpp::export]]
+NumericVector patristic_sums(const IntegerMatrix edge,
+                             const NumericVector weight) {
+  const intx n_edge = edge.nrow();
+  if (weight.length() != n_edge) {
+    stop("`edge.length` must specify a length for each edge");
+  }
+  if (!n_edge) {
+    return NumericVector(0);
+  }
+  
+  const int* parent = edge.begin();
+  const int* child = parent + n_edge;
+  const double* length = weight.begin();
+  const int root_node = parent[0];
+  const int n_tip = root_node - 1;
+  const intx n_vert = n_edge + 1;
+  
+  // `edge` may be marked as being in preorder without describing a tree
+  for (intx i = 0; i != n_edge; ++i) {
+    if (parent[i] < 1 || parent[i] > n_vert ||
+        child[i] < 1 || child[i] > n_vert) {
+      stop("Invalid tree: vertices must be numbered from 1 to "
+           "(number of edges + 1)");
+    }
+  }
+  
+  // Vertices are numbered from one
+  auto below = std::make_unique<int[]>(n_vert + 1); // Initialized to zero
+  for (int i = 1; i <= n_tip; ++i) {
+    below[i] = 1;
+  }
+  auto total = std::make_unique<double[]>(n_vert + 1);
+  double root_total = 0;
+  for (intx i = n_edge; i--; ) {
+    const int below_i = below[child[i]];
+    below[parent[i]] += below_i;
+    root_total += length[i] * below_i;
+  }
+  
+  total[root_node] = root_total;
+  for (intx i = 0; i != n_edge; ++i) {
+    const int leaves_gained = n_tip - 2 * below[child[i]];
+    total[child[i]] = total[parent[i]] + length[i] * leaves_gained;
+  }
+  
+  return NumericVector(total.get() + 1, total.get() + 1 + n_tip);
+}

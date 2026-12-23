@@ -81,6 +81,10 @@ kept_vertices <- function(edge, kept) {
     .Call(`_TreeTools_kept_vertices`, edge, kept)
 }
 
+kept_lengths <- function(edge, weight, kept) {
+    .Call(`_TreeTools_kept_lengths`, edge, weight, kept)
+}
+
 match_clades <- function(x_edge, t_edge, tip_match, edges) {
     .Call(`_TreeTools_match_clades`, x_edge, t_edge, tip_match, edges)
 }
@@ -101,8 +105,16 @@ node_depth_unrooted <- function(parent, child, postorder, shortest) {
     .Call(`_TreeTools_node_depth_unrooted`, parent, child, postorder, shortest)
 }
 
+outgroup_ancestor <- function(edge, outgroup) {
+    .Call(`_TreeTools_outgroup_ancestor`, edge, outgroup)
+}
+
 path_lengths <- function(edge, weight, init_nas) {
     .Call(`_TreeTools_path_lengths`, edge, weight, init_nas)
+}
+
+patristic_sums <- function(edge, weight) {
+    .Call(`_TreeTools_patristic_sums`, edge, weight)
 }
 
 renumber_tips_batch <- function(trees, perm, n_tip, new_labels) {

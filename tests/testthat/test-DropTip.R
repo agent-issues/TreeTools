@@ -251,8 +251,174 @@ test_that("KeepTipPreorder()/Postorder()", {
                post)
 })
 
+test_that("KeepTipPreorder()/Postorder() discard lengths and node labels", {
+  pre <- Preorder(BalancedTree(9))
+  pre[["edge.length"]] <- seq_len(16)
+  pre[["node.label"]] <- paste("Node", 1:8)
+  keep <- !tabulate(7, 9)
+  for (kept in list(KeepTipPreorder(pre, keep),
+                    KeepTipPostorder(Postorder(pre), keep))) {
+    expect_null(kept[["edge.length"]])
+    expect_null(kept[["node.label"]])
+  }
+})
+
+test_that("KeepTipPostorder() returns valid trees in postorder", {
+  trees <- list(
+    rooted = BalancedTree(7),
+    pectinate = PectinateTree(7),
+    unrooted = UnrootTree(BalancedTree(7)),
+    unrootedPectinate = UnrootTree(PectinateTree(7)),
+    polytomy = CollapseNode(BalancedTree(7), c(10, 12)),
+    rootPolytomy = UnrootTree(CollapseNode(BalancedTree(7), 10)),
+    # Several leaves on each branch from an unrooted root
+    regression = read.tree(
+      text = "(t1, ((t2, t3), (t4, t5)), ((t6, t7), ((t8, t9), (t10, t11))));")
+  )
+  for (name in names(trees)) {
+    tree <- trees[[name]]
+    nTip <- NTip(tree)
+    post <- Postorder(tree)
+    selections <- as.matrix(expand.grid(rep(list(c(TRUE, FALSE)), nTip)))
+    nKept <- rowSums(selections)
+    selections <- selections[nKept > 1 & nKept < nTip, ]
+    
+    ok <- apply(selections, 1, function(keep) {
+      kept <- KeepTipPostorder(post, unname(keep))
+      expected <- KeepTip(tree, unname(keep))
+      parent <- kept[["edge"]][, 1]
+      child <- kept[["edge"]][, 2]
+      # Each edge must follow all of its descendants
+      edgeAbove <- match(parent, child, nomatch = length(child) + 1L)
+      identical(attr(kept, "order"), "postorder") &&
+        all(edgeAbove > seq_along(child)) &&
+        # Unrooted trees may be drawn from a different node
+        kept[["Nnode"]] == expected[["Nnode"]] &&
+        setequal(kept[["edge"]][, 2], expected[["edge"]][, 2]) &&
+        all(as.Splits(kept) %in% as.Splits(expected))
+    })
+    expect_true(all(ok), info = name)
+  }
+  
+  # Contained a trivial split in 2.5.0
+  keep <- 1:6 != 2
+  expect_equal(as.Splits(KeepTipPostorder(Postorder(BalancedTree(6)), keep)),
+               as.Splits(KeepTip(BalancedTree(6), keep)), ignore_attr = TRUE)
+})
+
 test_that("DropTip.list / KeepTip.list error on non-phylo elements", {
   bad_list <- list(list(a = 1), list(b = 2))
   expect_error(DropTip(bad_list, "x"), "not all elements inherit")
   expect_error(KeepTip(bad_list, "x"), "not all elements inherit")
+})
+
+# Distances between each pair of leaves, calculated without using `DropTip()`
+LeafDistances <- function(tree) {
+  edge <- tree[["edge"]]
+  nTip <- NTip(tree)
+  nVert <- nTip + tree[["Nnode"]]
+  toRoot <- diag(nVert)
+  parent <- integer(nVert)
+  parent[edge[, 2]] <- edge[, 1]
+  lengths <- numeric(nVert)
+  lengths[edge[, 2]] <- tree[["edge.length"]]
+  for (i in seq_len(nVert)) {
+    ancestor <- parent[[i]]
+    while (ancestor > 0) {
+      toRoot[i, ancestor] <- 1
+      ancestor <- parent[[ancestor]]
+    }
+  }
+  ret <- outer(
+    seq_len(nTip), seq_len(nTip),
+    Vectorize(function(i, j) sum(lengths[toRoot[i, ] != toRoot[j, ]]))
+  )
+  dimnames(ret) <- list(tree[["tip.label"]], tree[["tip.label"]])
+  ret
+}
+
+test_that("DropTip() retains distances when unrooted tree loses basal leaf", {
+  tree <- read.tree(text = "(F:2, B:3, ((D:6, (E:8, C:9):7):5, A:10):5);")
+  keep <- c("A", "C", "D", "E", "F")
+  kept <- KeepTip(tree, keep)
+  expect_equal(LeafDistances(kept)["A", "D"], 21)
+  expect_equal(LeafDistances(kept)[keep, keep], LeafDistances(tree)[keep, keep])
+  expect_equal(DropTip(tree, "B"), kept)
+})
+
+test_that("DropTip() retains distances for every selection of leaves", {
+  trees <- list(
+    rooted = BalancedTree(7),
+    pectinate = PectinateTree(7),
+    unrooted = UnrootTree(BalancedTree(7)),
+    unrootedPectinate = UnrootTree(PectinateTree(7)),
+    polytomy = CollapseNode(BalancedTree(7), c(10, 12)),
+    rootPolytomy = UnrootTree(CollapseNode(BalancedTree(7), 10)),
+    star = StarTree(7)
+  )
+  selections <- as.matrix(expand.grid(rep(list(c(TRUE, FALSE)), 7)))
+  selections <- selections[rowSums(selections) > 1, ]
+  
+  for (name in names(trees)) {
+    tree <- trees[[name]]
+    nEdge <- dim(tree[["edge"]])[[1]]
+    # Powers of two: each combination of edges has a unique total
+    # Zero-length edges must not be mistaken for missing ones
+    lengthSets <- list(2 ^ seq_len(nEdge), 3 * (seq_len(nEdge) %% 3))
+    for (lengths in lengthSets) {
+      tree[["edge.length"]] <- lengths
+      expected <- LeafDistances(tree)
+      noLengths <- TopologyOnly(tree)
+      ok <- apply(selections, 1, function(keep) {
+        kept <- KeepTip(tree, unname(keep))
+        labels <- TipLabels(tree)[keep]
+        length(kept[["edge.length"]]) == dim(kept[["edge"]])[[1]] &&
+          isTRUE(all.equal(LeafDistances(kept), expected[labels, labels])) &&
+          identical(kept[["edge"]],
+                    KeepTip(noLengths, unname(keep))[["edge"]])
+      })
+      expect_true(all(ok), info = name)
+    }
+  }
+})
+
+test_that("DropTip() retains distances whatever the edge order", {
+  tree <- UnrootTree(BalancedTree(9))
+  tree[["edge.length"]] <- 2 ^ seq_len(dim(tree[["edge"]])[[1]])
+  keep <- paste0("t", c(1, 5, 6, 8, 9))
+  expected <- LeafDistances(tree)[keep, keep]
+  for (Order in list(Preorder, Postorder, Cladewise, TntOrder)) {
+    expect_equal(LeafDistances(KeepTip(Order(tree), keep))[keep, keep],
+                 expected)
+  }
+})
+
+test_that("DropTip() retains node labels and lengths together", {
+  tree <- read.tree(
+    text = "(F:2, B:3, ((D:6, (E:8, C:9)n3:7)n2:5, A:10)n1:5)root;")
+  kept <- DropTip(tree, "B")
+  expect_equal(kept[["node.label"]], c("root", "n2", "n3"))
+  expect_equal(LeafDistances(kept)["F", "A"], 17)
+})
+
+test_that("Unrooted trees can be reduced to one or two leaves", {
+  tree <- read.tree(text = "(a:1, b:2, (c:3, d:4):5);")
+  cherry <- matrix(c(3L, 3L, 1L, 2L), 2)
+  for (keep in list(c("a", "b"), c("a", "c"), c("c", "d"))) {
+    kept <- KeepTip(tree, keep)
+    expect_equal(kept[["edge"]], cherry)
+    expect_equal(kept[["Nnode"]], 1)
+    expect_equal(kept[["tip.label"]], keep)
+    expect_equal(sum(kept[["edge.length"]]), LeafDistances(tree)[keep, keep][2])
+    expect_equal(KeepTip(TopologyOnly(tree), keep)[["edge"]], cherry)
+  }
+  expect_equal(keep_tip(StarTree(6)$edge, !tabulate(1:4, 6)), cherry)
+  expect_equal(NTip(KeepTip(tree, "c")), 1)
+})
+
+test_that("kept_lengths() checks its input", {
+  edge <- BalancedTree(4)[["edge"]]
+  kept <- kept_vertices(edge, !logical(4))
+  expect_error(kept_lengths(edge, 1:5, kept), "length for each edge")
+  expect_error(kept_lengths(edge, 1:6, kept[-1]), "entry for each vertex")
 })

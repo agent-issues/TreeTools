@@ -14,7 +14,7 @@ polarize each split.}
 }
 \value{
 \code{PolarizeSplits()} returns a \code{Splits} object in which \code{pole} is
-represented by a zero bit
+a member of every split, i.e. is represented by a one bit (\code{TRUE}).
 }
 \description{
 Polarize splits on a single taxon

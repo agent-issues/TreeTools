@@ -39,6 +39,8 @@ tips is smaller than \code{tree}.}
 \code{RootTree()} returns a tree of class \code{phylo}, rooted on the smallest
 clade that contains the specified tips, with edges and nodes numbered in
 preorder. Node labels are not retained.
+If the tree has edge lengths, path lengths between leaves are unchanged:
+the new root is placed at the outgroup end of the edge that leads to it.
 
 \code{RootOnNode()} returns a tree of class \code{phylo}, rooted on the
 requested \code{node} and ordered in \code{\link{Preorder}}.

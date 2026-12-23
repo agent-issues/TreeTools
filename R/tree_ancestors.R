@@ -51,9 +51,13 @@ AncestorEdge <- function(edge, parent, child) child == parent[edge]
 EdgeAncestry <- function(edge, parent, child,
                          stopAt = (parent == min(parent))) {
   ret <- edge <- AncestorEdge(edge, parent, child)
-  if (any(ret)) repeat {
-    if (any(ret[stopAt])) return(ret)
-    ret[edge <- AncestorEdge(edge, parent, child)] <- TRUE
+  if (any(ret)) {
+    # In a valid tree, no path is longer than the number of edges
+    for (i in seq_along(parent)) {
+      if (any(ret[stopAt])) return(ret)
+      ret[edge <- AncestorEdge(edge, parent, child)] <- TRUE
+    }
+    stop("Invalid tree: no path from `edge` to `stopAt`")
   }
   # Return:
   ret

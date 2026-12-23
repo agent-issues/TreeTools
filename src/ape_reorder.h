@@ -17,86 +17,6 @@ void tabulate
 /* This file is [modified from] part of the R-package `ape'. */
 /* See the file ../COPYING for licensing issues. */
 
-static int iii;
-
-void ape_foo_reorder(int node, int n_tips, int n_nodes, int *parent, int *child,
-                     int *neworder, int *L, int *pos) {
-	const int i = node - n_tips - 1;
-  int j, k;
-
-/* 'i' is the C index corresponding to 'node' */
-
-	for (j = 0; j != pos[i]; j++) {
-		k = L[i + n_nodes * j];
-		neworder[iii++] = k + 1;
-		if (child[k] > n_tips) /* is it an internal edge? */
-			ape_foo_reorder(child[k], n_tips, n_nodes, parent, child, neworder, L, pos);
-	}
-}
-
-void ape_bar_reorder(int node, int n_tips, int n_nodes, int *parent, int *child,
-                     int *neworder, int *L, int *pos) {
-	const int i = node - n_tips - 1;
-  int j, k;
-
-	for (j = pos[i] - 1; j >= 0; j--)
-		neworder[iii--] = L[i + n_nodes * j] + 1;
-
-	for (j = 0; j != pos[i]; j++) {
-		k = child[L[i + n_nodes * j]];
-		if (k > n_tips)
-			ape_bar_reorder(k, n_tips, n_nodes, parent, child, neworder, L, pos);
-	}
-}
-
-extern void ape_neworder_phylo(int *n_tips, int *parent, int *child,
-                               int *n_edges, int *neworder, int *order) {
-/* n_tips: nb of tips
-   n_nodes: nb of nodes
-   n_edges: nb of edges */
-	int i, j, k, *L, *pos,
-	  n_nodes = *n_edges - *n_tips + 1,
-	  max_node = *n_tips - n_nodes + 1
-  ;
-
-/* max_node is the largest value that a node degree can be */
-
-/* L is a one-dimensional array storing, for each node, the C indices of the rows of
-   the edge matrix where the node is ancestor (i.e., present in the 1st
-   column). It is used in the same way as a matrix (which is actually
-   a vector) is used in R as a 2-d structure. */
-
-	L = (int*)R_alloc(n_nodes * max_node, sizeof(int));
-
-/* pos gives the position for each 'row' of L, that is the number of elements
-   which have already been stored for that 'row'. */
-
-	pos = (int*)R_alloc(n_nodes, sizeof(int));
-	memset(pos, 0, n_nodes * sizeof(int));
-
-/* we now go down along the edge matrix */
-
-	for (i = 0; i != *n_edges; i++) {
-		k = parent[i] - *n_tips - 1; /* k is the 'row' index in L corresponding to node parent[i] */
-		j = pos[k]; /* the current 'column' position corresponding to k */
-		pos[k]++; /* increment in case the same node is found in another row of the edge matrix */
-		L[k + n_nodes * j] = i;
-	}
-
-/* L is now ready: we can start the recursive calls. */
-/* We start with the root 'n_tips + 1': its index will be changed into
-   the corresponding C index inside the recursive function. */
-
-	switch(*order) {
-	case 1 : iii = 0;
-		ape_foo_reorder(*n_tips + 1, *n_tips, n_nodes, parent, child, neworder, L, pos);
-		break;
-	case 2 : iii = *n_edges - 1;
-		ape_bar_reorder(*n_tips + 1, *n_tips, n_nodes, parent, child, neworder, L, pos);
-		break;
-	}
-}
-
 #define DO_NODE_PRUNING\
     /* go back down in `edge' to set `neworder' */\
     for (j = 0; j <= i; j++) {\
@@ -131,7 +51,12 @@ extern void ape_neworder_pruningwise(int *ntip, int *nnode, int *edge1,
     /* so that the nodes of "cherries" will be contiguous in `edge'. */
     n_tips = 0;
     nextI = 0;
+    /* `idle' counts consecutive passes that collect no edges. A count that */
+    /* starts at the end of one pass is completed or abandoned in the next, */
+    /* so a further idle pass can only repeat the last. */
+    int idle = 0;
     while (nextI < *nedge - Ndegr[*ntip]) {
+        const int collected = nextI;
         for (i = 0; i < *nedge; i++) {
             if (!ready[i]) continue;
 	    if (!n_tips) {
@@ -156,6 +81,10 @@ extern void ape_neworder_pruningwise(int *ntip, int *nnode, int *edge1,
 	        DO_NODE_PRUNING
 		n_tips = 0;
 	    }
+        }
+        idle = nextI == collected ? idle + 1 : 0;
+        if (idle > 2) {
+          Rcpp::stop("Edges must be in cladewise order");
         }
     }
     for (i = 0; i != *nedge; i++) {

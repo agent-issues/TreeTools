@@ -1,11 +1,99 @@
-# TreeTools 2.5.0.9000 (development) #
+# TreeTools 2.5.0.9006 (development) #
+
+## Corrected edge lengths when rooting trees
+
+- `RootTree()` and `root_on_node()` returned incorrect **edge lengths** when
+  moving the root of a tree that was already rooted; `RootOnNode()` did so
+  whenever it moved the root. **Results that used the edge lengths of trees
+  rooted with these functions should be recalculated.**
+  - Affected versions: `RootTree()`, 1.7.0 (when it gained support for edge
+    lengths) to 2.5.0; `RootOnNode()`, all versions up to 2.5.0.
+  - Only edge lengths were wrong. Topologies were correct, and `RootTree()`
+    gave correct lengths for trees that were unrooted.
+  - Path lengths between leaves no longer change when a tree is rooted. The
+    new root is placed at the outgroup end of the edge that leads to it.
+- `RootOnNode()` no longer deletes the last leaf of a tree when unrooting on it.
+
+## Corrected edge lengths when dropping leaves
+
+- `DropTip()` and `KeepTip()` returned incorrect **edge lengths** when dropping
+  leaves from an unrooted tree left its root with two children. **Results that
+  used the edge lengths of such trees should be recalculated.**
+  - Affected versions: 1.7.0 (when `DropTip()` gained support for edge lengths)
+    to 2.5.0.
+  - Trees whose root has two children gave correct lengths.
+  - Topologies were correct wherever three or more leaves were kept.
+- Reducing an unrooted tree to two leaves with `DropTip()`, `KeepTip()`,
+  `KeepTipPreorder()` or `KeepTipPostorder()` no longer returns an invalid tree
+  or crashes R. Versions 1.7.0 to 2.5.0 are affected.
+  The error was in the C++ header `keep_tip.h`; packages that use this header
+  will benefit on recompiling.
+- `KeepTipPreorder()` and `KeepTipPostorder()` remove edge lengths and node
+  labels, as documented; previously, those of the original tree were left in
+  place, and did not match the edges and nodes of the reduced tree.
+- `KeepTipPostorder()` returns edges in postorder. In versions 1.7.0 to 2.5.0,
+  its output was marked as being in postorder when it was not, which could cause
+  `as.Splits()` to return incorrect splits or crash R.  It also occasionally
+  returned an invalid tree if the original tree was unrooted.
+  `DropTip()`, `KeepTip()` and `KeepTipPreorder()` were not affected.
+- `Subtree()` retains edge lengths; previously, it discarded them unless `node`
+  was the root.
+
+## Bug fixes
+
+- Subsetting a `phyDat` object (`dataset[taxa, characters]`) now retains
+  character weights, such as those set using `Reweight()`; previously, each
+  character's weight was silently reset to 1.
+- `!`, `&`, `|` and `xor()` no longer fail on Windows and macOS with "Cannot
+  represent object this large in 16-bit register" when given `Splits` objects
+  that occupy more than 32 kB, such as all splits in a tree of 514 leaves.
+- `RootTree()`, `RootOnNode()`, `Preorder()`, `Postorder()`, `Cladewise()`,
+  `Pruningwise()`, `ApePostorder()`, `EdgeAncestry()` and functions that depend
+  on them now give an error, rather than looping forever or crashing, if the
+  edges of `tree` do not form a tree.
+  Trees returned by `ape::unroot()` are affected if its input is in the order
+  returned by `Preorder()`; use `UnrootTree()` instead.
+- `Subsplit()` retains leaf labels and split names when `splits` contains a
+  single split, and returns an object of the correct dimensions when `tips`
+  specifies a single leaf.
+- `CompatibleSplits()` returns a matrix, as documented, when `splits` contains
+  fewer than two splits; previously, it returned a vector.
+- `CompatibleSplits()` no longer reports certain compatible splits as
+  incompatible where the number of leaves exceeds eight and is not a multiple of
+  eight. Splits obtained directly from two trees were not affected.
+- Correct documentation of `PolarizeSplits()`: `pole` is included in, not
+  excluded from, each split.
+- `MatrixToPhyDat()` uses the row names of `tokens` as leaf labels even if the
+  row names themselves bear names, as when they are obtained using `unlist()`.
+- `ReadCharacters()`, `ReadTntCharacters()` and their `phyDat` equivalents warn
+  when a taxon is listed again after all its characters have been read, and use
+  its first entry.  Previously, later entries were dropped silently, or, if the
+  first taxon was repeated, every other taxon was padded with missing entries.
 
 ## Performance
 
+- `RootTree()` is up to twice as fast when rooting on a single leaf, and over
+  twice as fast when rooting on several.
+- `Cladewise()` returns immediately if a tree is in preorder. It and
+  `ApePostorder()` no longer crash on very deep trees, nor use memory
+  that grows with the square of the number of leaves on polytomous trees.
+- `LongBranch()` runs in linear time in C++, and no longer relies on
+  `ape::cophenetic.phylo()`: several hundred times faster with 2000 leaves.
 - `SplitList` construction (`inst/include/TreeTools/SplitList.h`) is ~3x
   faster for trees of 64+ leaves; downstream packages benefit on recompiling.
   A new `SplitList(const Rbyte*, int32, int32)` constructor accepts a raw
   pointer, signalled by `TREETOOLS_SPLITLIST_RAW_CTOR`.
+- `DropTip()` and `KeepTip()` run in linear time and memory when a tree has edge
+  lengths: over 100x faster with 2000 leaves.
+- `Postorder()` and `as.Splits()` are faster when edges are not already in order:
+  `postorder_order()` no longer revisits edges that it has already placed.
+
+## C++ API
+
+- `root_binary()`, `root_on_node()`, `preorder_edges_and_nodes()`,
+  `preorder_weighted_pair()` and `postorder_order()` throw an exception if edges
+  do not form a tree. Packages that use these headers will benefit on
+  recompiling.
 
 # TreeTools 2.5.0 (2026-10-16) #
 
