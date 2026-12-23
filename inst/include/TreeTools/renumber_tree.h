@@ -474,14 +474,12 @@ inline std::pair<Rcpp::IntegerMatrix, Rcpp::NumericVector> preorder_weighted_pai
     
     constexpr int32 STACK_THRESHOLD = 2048;
     SmallBuffer<int32, STACK_THRESHOLD> missing_children(node_limit + 1);
-    SmallBuffer<char, STACK_THRESHOLD> matched(n_edge);
     
     const int* parent_of = edge.begin();
     const int* child_of = parent_of + n_edge;
     
     // Count children
     int32* mc = missing_children.data();
-    char*   m = matched.data();
     for (int32 i = 0; i < n_edge; ++i) {
       const int32 parent = parent_of[i];
       if (!is_vertex(parent, node_limit + 1) ||
@@ -493,19 +491,38 @@ inline std::pair<Rcpp::IntegerMatrix, Rcpp::NumericVector> preorder_weighted_pai
     
     int32 found = 0;
     Rcpp::IntegerVector ret(n_edge);
+    int* const order = ret.begin();
     
-    while (found != n_edge) {
-      const int32 found_before = found;
-      for (int32 i = n_edge; i--;) {
-        if (!m[i] && !mc[child_of[i]]) {
-          m[i] = true;
+    // First pass. Edges whose child isn't yet ready are held, still in
+    // decreasing sequence, at the start of `waiting`.
+    SmallBuffer<int32, STACK_THRESHOLD> waiting_edges(n_edge);
+    int32* const waiting = waiting_edges.data();
+    int32 n_waiting = 0;
+    for (int32 i = n_edge; i--;) {
+      if (mc[child_of[i]]) {
+        waiting[n_waiting++] = i;
+      } else {
+        --mc[parent_of[i]];
+        order[found++] = i + 1;
+      }
+    }
+    
+    // Later passes visit only the edges that are still waiting
+    while (n_waiting) {
+      int32 still_waiting = 0;
+      for (int32 j = 0; j < n_waiting; ++j) {
+        const int32 i = waiting[j];
+        if (mc[child_of[i]]) {
+          waiting[still_waiting++] = i;
+        } else {
           --mc[parent_of[i]];
-          ret[found++] = i + 1;
+          order[found++] = i + 1;
         }
       }
-      if (found == found_before) {
+      if (still_waiting == n_waiting) {
         Rcpp::stop("Invalid tree: edges form a cycle");
       }
+      n_waiting = still_waiting;
     }
     
     return ret;

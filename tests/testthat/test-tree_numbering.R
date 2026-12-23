@@ -297,6 +297,38 @@ test_that("RenumberTips.multiPhylo() batch matches per-tree", {
   }
 })
 
+test_that("postorder_order() places shuffled edges in a stable sequence", {
+  # Sweep up the edges, taking each edge once all edges below it are taken
+  Reference <- function(edge) {
+    missing <- tabulate(edge[, 1], max(edge))
+    waiting <- rev(seq_len(dim(edge)[[1]]))
+    ret <- integer(0)
+    while (length(waiting)) {
+      still <- integer(0)
+      for (i in waiting) {
+        if (missing[[edge[i, 2]]]) {
+          still <- c(still, i)
+        } else {
+          ret <- c(ret, i)
+          missing[[edge[i, 1]]] <- missing[[edge[i, 1]]] - 1
+        }
+      }
+      waiting <- still
+    }
+    ret
+  }
+  set.seed(0)
+  # 1100 leaves have enough edges to exceed the fixed-size buffer
+  for (tree in list(SingleTaxonTree("t1"), StarTree(5), PectinateTree(3),
+                    PectinateTree(30), BalancedTree(30),
+                    CollapseNode(BalancedTree(30), 33:36),
+                    BalancedTree(1100))) {
+    edge <- tree[["edge"]]
+    edge <- edge[sample.int(dim(edge)[[1]]), , drop = FALSE]
+    expect_equal(postorder_order(edge), Reference(edge))
+  }
+})
+
 test_that("postorder_order() works", {
   edg7 <- BalancedTree(7)$edge
   expect_postorder(edg7[postorder_order(edg7), ])

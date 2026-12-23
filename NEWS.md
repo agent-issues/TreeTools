@@ -1,4 +1,4 @@
-# TreeTools 2.5.0.9004 (development) #
+# TreeTools 2.5.0.9005 (development) #
 
 ## Corrected edge lengths when rooting trees
 
@@ -85,6 +85,8 @@
   pointer, signalled by `TREETOOLS_SPLITLIST_RAW_CTOR`.
 - `DropTip()` and `KeepTip()` run in linear time and memory when a tree has edge
   lengths: over 100x faster with 2000 leaves.
+- `Postorder()` and `as.Splits()` are faster when edges are not already in order:
+  `postorder_order()` no longer revisits edges that it has already placed.
 
 ## C++ API
 
