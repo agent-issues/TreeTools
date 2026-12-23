@@ -1,4 +1,4 @@
-# TreeTools 2.5.0.9005 (development) #
+# TreeTools 2.5.0.9006 (development) #
 
 ## Corrected edge lengths when rooting trees
 
@@ -77,8 +77,8 @@
 - `Cladewise()` returns immediately if a tree is in preorder. It and
   `ApePostorder()` no longer crash on very deep trees, nor use memory
   that grows with the square of the number of leaves on polytomous trees.
-- `LongBranch()` runs in linear time, and no longer relies on
-  `ape::cophenetic.phylo()`.
+- `LongBranch()` runs in linear time in C++, and no longer relies on
+  `ape::cophenetic.phylo()`: several hundred times faster with 2000 leaves.
 - `SplitList` construction (`inst/include/TreeTools/SplitList.h`) is ~3x
   faster for trees of 64+ leaves; downstream packages benefit on recompiling.
   A new `SplitList(const Rbyte*, int32, int32)` constructor accepts a raw

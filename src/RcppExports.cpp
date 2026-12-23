@@ -364,6 +364,18 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// patristic_sums
+NumericVector patristic_sums(const IntegerMatrix edge, const NumericVector weight);
+RcppExport SEXP _TreeTools_patristic_sums(SEXP edgeSEXP, SEXP weightSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const IntegerMatrix >::type edge(edgeSEXP);
+    Rcpp::traits::input_parameter< const NumericVector >::type weight(weightSEXP);
+    rcpp_result_gen = Rcpp::wrap(patristic_sums(edge, weight));
+    return rcpp_result_gen;
+END_RCPP
+}
 // renumber_tips_batch
 Rcpp::List renumber_tips_batch(Rcpp::List trees, const Rcpp::IntegerVector perm, int n_tip, const Rcpp::CharacterVector new_labels);
 RcppExport SEXP _TreeTools_renumber_tips_batch(SEXP treesSEXP, SEXP permSEXP, SEXP n_tipSEXP, SEXP new_labelsSEXP) {
@@ -653,6 +665,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_TreeTools_node_depth_unrooted", (DL_FUNC) &_TreeTools_node_depth_unrooted, 4},
     {"_TreeTools_outgroup_ancestor", (DL_FUNC) &_TreeTools_outgroup_ancestor, 2},
     {"_TreeTools_path_lengths", (DL_FUNC) &_TreeTools_path_lengths, 3},
+    {"_TreeTools_patristic_sums", (DL_FUNC) &_TreeTools_patristic_sums, 2},
     {"_TreeTools_renumber_tips_batch", (DL_FUNC) &_TreeTools_renumber_tips_batch, 4},
     {"_TreeTools_renumber_tips_to", (DL_FUNC) &_TreeTools_renumber_tips_to, 2},
     {"_TreeTools_splitlist_contents", (DL_FUNC) &_TreeTools_splitlist_contents, 2},

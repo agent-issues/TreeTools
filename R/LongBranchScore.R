@@ -36,32 +36,13 @@ LongBranch <- function(tree) {
   UseMethod("LongBranch")
 }
 
-# Sum of path lengths from each leaf to every other leaf, in linear time.
-# Moving from a parent to its child along an edge of length `w` brings the
-# leaves below the edge closer by `w`, and takes all others further by `w`.
+# Sum of path lengths from each leaf to every other leaf
 .PatristicSums <- function(tree) {
   tree <- Preorder(tree)
-  edge <- tree[["edge"]]
-  parent <- edge[, 1]
-  child <- edge[, 2]
-  weight <- tree[["edge.length"]]
-  nTip <- NTip(tree)
-  nVert <- nTip + tree[["Nnode"]]
-  
-  below <- rep(c(1, 0), c(nTip, nVert - nTip))
-  for (i in rev(seq_along(child))) {
-    below[[parent[[i]]]] <- below[[parent[[i]]]] + below[[child[[i]]]]
-  }
-  
-  total <- numeric(nVert)
-  total[[parent[[1]]]] <- sum(weight * below[child])
-  change <- weight * (nTip - 2 * below[child])
-  for (i in seq_along(child)) {
-    total[[child[[i]]]] <- total[[parent[[i]]]] + change[[i]]
-  }
   
   # Return:
-  setNames(total[seq_len(nTip)], tree[["tip.label"]])
+  setNames(patristic_sums(tree[["edge"]], tree[["edge.length"]]),
+           tree[["tip.label"]])
 }
 
 #' @export

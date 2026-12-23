@@ -113,6 +113,10 @@ path_lengths <- function(edge, weight, init_nas) {
     .Call(`_TreeTools_path_lengths`, edge, weight, init_nas)
 }
 
+patristic_sums <- function(edge, weight) {
+    .Call(`_TreeTools_patristic_sums`, edge, weight)
+}
+
 renumber_tips_batch <- function(trees, perm, n_tip, new_labels) {
     .Call(`_TreeTools_renumber_tips_batch`, trees, perm, n_tip, new_labels)
 }
