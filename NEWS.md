@@ -60,6 +60,9 @@
   in the requested order.
   Trees returned by `ape::unroot()` are affected if its input is in the order
   returned by `Preorder()`; use `UnrootTree()` instead.
+- `Pruningwise()` no longer returns an invalid tree if the root has a single
+  child. `Cladewise()`, `ApePostorder()` and `Pruningwise()` accept trees with
+  as many internal nodes as leaves, such as `((a, b));`.
 - `Subsplit()` retains leaf labels and split names when `splits` contains a
   single split, and returns an object of the correct dimensions when `tips`
   specifies a single leaf.

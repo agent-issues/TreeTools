@@ -51,12 +51,12 @@ extern void ape_neworder_pruningwise(int *ntip, int *nnode, int *edge1,
     /* so that the nodes of "cherries" will be contiguous in `edge'. */
     n_tips = 0;
     nextI = 0;
-    /* `idle' counts consecutive passes that collect no edges. A count that */
-    /* starts at the end of one pass is completed or abandoned in the next, */
-    /* so a further idle pass can only repeat the last. */
-    int idle = 0;
     while (nextI < *nedge - Ndegr[*ntip]) {
         const int collected = nextI;
+        /* Don't carry a count from the end of one pass into the next: */
+        /* DO_NODE_PRUNING would miss the edges already counted. Only possible */
+        /* if no other node has an edge ready, i.e. if the root has one child. */
+        n_tips = 0;
         for (i = 0; i < *nedge; i++) {
             if (!ready[i]) continue;
 	    if (!n_tips) {
@@ -82,8 +82,8 @@ extern void ape_neworder_pruningwise(int *ntip, int *nnode, int *edge1,
 		n_tips = 0;
 	    }
         }
-        idle = nextI == collected ? idle + 1 : 0;
-        if (idle > 2) {
+        /* A pass that collects no edges would only repeat itself */
+        if (nextI == collected) {
           Rcpp::stop("Edges must be in cladewise order");
         }
     }

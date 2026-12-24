@@ -573,3 +573,31 @@ test_that("Valid trees in the requested order are returned unchanged", {
     expect_identical(Postorder(Postorder(tree)), Postorder(tree))
   }
 })
+
+test_that("Trees whose root has a single child can be reordered", {
+  for (text in c("((a,b));", "((a,b,c));", "(((a,b),c,d));", "((((a,b),c,d)));",
+                 "((((((a,b),c),d),e),f,g));", "(((a,b),(c,(d,e),f)));",
+                 "((a,(b,c),(d)));", "((((a))),b,(c,d,e));")) {
+    tree <- ape::read.tree(text = text)
+    tree[["edge.length"]] <- seq_len(dim(tree[["edge"]])[[1]])
+    preordered <- Preorder(tree)
+    for (input in list(tree, preordered, Postorder(tree),
+                       `attr<-`(tree, "order", NULL))) {
+      for (Reorder in list(Cladewise, ApePostorder, Pruningwise)) {
+        reordered <- Reorder(input)
+        # The same edges, with the same lengths
+        Edges <- function(x) {
+          sort(paste(x[["edge"]][, 1], x[["edge"]][, 2], x[["edge.length"]]))
+        }
+        expect_equal(Edges(reordered), Edges(input), info = text)
+        expect_equal(Preorder(`attr<-`(reordered, "order", NULL)), preordered,
+                     info = text)
+      }
+      # Each node's descendants are listed before it, and its edges together
+      edge <- Pruningwise(input)[["edge"]]
+      below <- match(edge[, 2], edge[, 1])
+      expect_true(all(is.na(below) | below < seq_along(below)), info = text)
+      expect_equal(anyDuplicated(rle(edge[, 1])[["values"]]), 0, info = text)
+    }
+  }
+})

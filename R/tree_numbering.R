@@ -187,7 +187,7 @@ Cladewise.phylo <- function(tree, nTip = NTip(tree), edge = tree[["edge"]]) {
   if (nNode == 1) {
     return(tree)
   }
-  if (nNode >= nTip) {
+  if (nNode > nEdge) {
     stop("`tree` apparently badly conformed")
   }
 
@@ -254,7 +254,7 @@ ApePostorder.phylo <- function(tree, nTip = NTip(tree), edge = tree[["edge"]]) {
   if (nNode == 1) {
     return(tree)
   }
-  if (nNode >= nTip) {
+  if (nNode > nEdge) {
     stop("`tree` apparently badly conformed")
   }
   neworder <- NeworderPhylo(nTip, edge[, 1], edge[, 2], nEdge, 2L)
@@ -418,7 +418,7 @@ Pruningwise.phylo <- function(tree, nTip = NTip(tree),
   if (nNode == 1) {
     return(tree)
   }
-  if (nNode >= nTip) {
+  if (nNode > nEdge) {
     stop("`tree` apparently badly conformed")
   }
   tree <- Cladewise(tree, nTip, edge)
