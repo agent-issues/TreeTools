@@ -63,6 +63,10 @@
 - `Pruningwise()` no longer returns an invalid tree if the root has a single
   child. `Cladewise()`, `ApePostorder()` and `Pruningwise()` accept trees with
   as many internal nodes as leaves, such as `((a, b));`.
+- `RootTree()` roots an edge matrix just as it would the corresponding tree.
+  Previously, it gave an error if no clade contained the outgroup but not all
+  leaves; ignored `fallback`; and did not root on the one leaf omitted from
+  an outgroup.
 - `Subsplit()` retains leaf labels and split names when `splits` contains a
   single split, and returns an object of the correct dimensions when `tips`
   specifies a single leaf.

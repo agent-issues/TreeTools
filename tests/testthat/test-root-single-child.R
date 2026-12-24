@@ -145,3 +145,20 @@ test_that("RootOnNode() doesn't disguise edges that don't form a tree", {
   tree[["edge"]] <- cbind(c(4L, 5L, 5L, 6L), c(5L, 6L, 1L, 5L))
   expect_error(RootOnNode(tree, 1), "Invalid tree")
 })
+
+test_that("RootTree() gives edge matrices the same root as trees", {
+  for (text in c("((a,b),(c,d),e);", "((a,b),c,d);", "(a,b,c,d);", "(a,b,c);",
+                 "(((a,b),c),(d,e));", "((((a,b),c),d,e));", "(a,b);")) {
+    tree <- Preorder(ape::read.tree(text = text))
+    nTip <- NTip(tree)
+    for (size in seq_len(nTip)) {
+      for (outgroup in combn(nTip, size, simplify = FALSE)) {
+        for (fallback in list(NULL, outgroup, rev(outgroup))) {
+          expect_equal(RootTree(tree[["edge"]], outgroup, fallback),
+                       RootTree(tree, outgroup, fallback)[["edge"]],
+                       info = paste(text, toString(outgroup)))
+        }
+      }
+    }
+  }
+})

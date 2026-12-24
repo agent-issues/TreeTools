@@ -75,20 +75,14 @@ RootTree <- function(tree, outgroupTips, fallback = NULL) {
   match(TRUE, tabulate(parent - parent[[1]] + 1L) > 1L) - 1L
 }
 
-# Remove nodes counted by .RootStem() from an edge matrix in preorder
-.RemoveRootStem <- function(edge, stem) {
-  root <- edge[[1]]
-  edge <- edge[-seq_len(stem), , drop = FALSE]
-  isNode <- edge > root
-  edge[isNode] <- edge[isNode] - stem
-  edge
-}
-
 # Remove the root of a tree, and the edge leading from it, until the root has
 # multiple children. `tree` must be in preorder, with a root with one child.
 .TrimRoot <- function(tree) {
   stem <- .RootStem(tree[["edge"]])
-  tree[["edge"]] <- .RemoveRootStem(tree[["edge"]], stem)
+  edge <- tree[["edge"]][-seq_len(stem), , drop = FALSE]
+  isNode <- edge > NTip(tree) + 1L
+  edge[isNode] <- edge[isNode] - stem
+  tree[["edge"]] <- edge
   tree[["Nnode"]] <- tree[["Nnode"]] - stem
   # Subsetting NULL returns NULL
   tree[["edge.length"]] <- tree[["edge.length"]][-seq_len(stem)]
@@ -163,32 +157,14 @@ RootTree.matrix <- function(tree, outgroupTips, fallback = NULL) {
       length(outgroupTips) == 0L) {
     return(tree)
   }
-  rootNode <- tree[1]
-  nNode <- max(tree[, 1]) - rootNode + 1L
-  if (length(outgroupTips) == 1L) {
-    outgroup <- outgroupTips
-  } else {
-    ancestor <- outgroup_ancestor(tree, outgroupTips)
-    if (ancestor[[3]] == 1L && rootNode > 2L) {
-      stem <- .RootStem(tree)
-      tree <- .RemoveRootStem(tree, stem)
-      nNode <- nNode - stem
-      ancestor <- outgroup_ancestor(tree, outgroupTips)
-    }
-    lca <- ancestor[[1]]
-    
-    if (lca == rootNode) {
-      if (nNode > 2L) {
-        lca <- ancestor[[2]]
-      } else {
-        return(tree)
-      }
-    }
-    outgroup <- lca
-  }
+  nTip <- tree[[1]] - 1L
+  phylo <- structure(list(edge = tree,
+                          Nnode = dim(tree)[[1]] - nTip + 1L,
+                          tip.label = as.character(seq_len(nTip))),
+                     class = "phylo", order = "preorder")
 
-  root_on_node(structure(list(edge = tree, Nnode = nNode), order = "preorder"),
-               outgroup)[["edge"]]
+  # Return:
+  RootTree(phylo, outgroupTips, fallback)[["edge"]]
 }
 
 #' @export
