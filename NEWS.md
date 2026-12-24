@@ -1,4 +1,4 @@
-# TreeTools 2.5.0.9006 (development) #
+# TreeTools 2.5.0.9007 (development) #
 
 ## Corrected edge lengths when rooting trees
 
@@ -50,7 +50,8 @@
 - `RootTree()`, `RootOnNode()`, `Preorder()`, `Postorder()`, `Cladewise()`,
   `Pruningwise()`, `ApePostorder()`, `EdgeAncestry()` and functions that depend
   on them now give an error, rather than looping forever or crashing, if the
-  edges of `tree` do not form a tree.
+  edges of `tree` do not form a tree, even if `tree` is marked as already being
+  in the requested order.
   Trees returned by `ape::unroot()` are affected if its input is in the order
   returned by `Preorder()`; use `UnrootTree()` instead.
 - `Subsplit()` retains leaf labels and split names when `splits` contains a

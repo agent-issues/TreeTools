@@ -1,4 +1,5 @@
 #include <Rcpp/Lightest>
+#include <algorithm> /* for std::min, min_element */
 #include <vector>
 #include "ape_reorder.h"
 using namespace Rcpp;
@@ -182,4 +183,56 @@ IntegerVector ape_neworder_pruningwise(
   );
   
   return neworder;
+}
+
+// Quickly recognize a tree in which each node has a higher number than its
+// parent, as in trees numbered by TreeTools or ape. Edges may be in any order,
+// but the root must be the parent in the first edge (as in preorder) or the
+// last (as in postorder).
+//
+// If no vertex has two parents, none leads to the root, and paths rootwards
+// always reach a lower-numbered node, then each path must end at the root.
+//
+// Returns false if `edge` may or may not be a tree.
+static bool is_ascending_tree(const IntegerMatrix& edge) {
+  const int n_edge = edge.nrow();
+  const int n_vert = n_edge + 1;
+  const int* parent = edge.begin();
+  const int* child = parent + n_edge;
+  const int root = std::min(parent[0], parent[n_edge - 1]);
+  if (root < 2) {
+    return false;
+  }
+  
+  std::vector<char> has_parent(n_vert + 1);
+  for (int i = 0; i != n_edge; ++i) {
+    const int pa = parent[i];
+    const int ch = child[i];
+    if (pa < root || pa > n_vert || ch < 1 || ch > n_vert || has_parent[ch] ||
+        (ch >= root && ch <= pa)) {
+      return false;
+    }
+    has_parent[ch] = 1;
+  }
+  return true;
+}
+
+// Give an error if `edge` does not describe a tree. For use where edges are
+// not to be rearranged, because a tree claims to be in the requested order.
+// Accepts any order, and any numbering in which the root is the first node after
+// the leaves.
+// [[Rcpp::export(rng = false)]]
+void check_edges(const IntegerMatrix edge) {
+  const int n_edge = edge.nrow();
+  if (edge.ncol() != 2) {
+    stop("`edge` must have two columns");
+  }
+  if (!n_edge || is_ascending_tree(edge)) {
+    return;
+  }
+  const IntegerVector parent = edge(_, 0);
+  const IntegerVector child = edge(_, 1);
+  const int n_tip = *std::min_element(parent.begin(), parent.end()) - 1;
+  check_tree(IntegerVector::create(n_tip), parent, child,
+             IntegerVector::create(n_edge));
 }

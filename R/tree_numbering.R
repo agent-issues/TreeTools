@@ -172,10 +172,12 @@ Cladewise <- function(tree, nTip, edge) UseMethod("Cladewise")
 Cladewise.phylo <- function(tree, nTip = NTip(tree), edge = tree[["edge"]]) {
   treeOrder <- attr(tree, "order")
   if (length(treeOrder) && treeOrder == "cladewise") {
+    .Call(`_TreeTools_check_edges`, edge)
     return(tree)
   }
   if (length(treeOrder) && treeOrder == "preorder") {
     # Preorder is a special case of cladewise order
+    .Call(`_TreeTools_check_edges`, edge)
     attr(tree, "order") <- "cladewise"
     attr(tree, "suborder") <- NULL
     return(tree)
@@ -244,6 +246,7 @@ ApePostorder <- function(tree, nTip, edge) UseMethod("ApePostorder")
 ApePostorder.phylo <- function(tree, nTip = NTip(tree), edge = tree[["edge"]]) {
   treeOrder <- attr(tree, "order")
   if (length(treeOrder) && treeOrder == "postorder") {
+    .Call(`_TreeTools_check_edges`, edge)
     return(tree)
   }
   nEdge <- dim(edge)[1]
@@ -325,6 +328,8 @@ Postorder.phylo <- function(tree, force = FALSE) {
     }
     attr(tree, "order") <- "postorder"
     attr(tree, "suborder") <- "TreeTools"
+  } else {
+    .Call(`_TreeTools_check_edges`, tree[["edge"]])
   }
   tree
 }
@@ -405,6 +410,7 @@ Pruningwise <- function(tree, nTip, edge) UseMethod("Pruningwise")
 Pruningwise.phylo <- function(tree, nTip = NTip(tree),
                               edge = tree[["edge"]]) {
   if (length(attr(tree, "order")) && attr(tree, "order") == "pruningwise") {
+    .Call(`_TreeTools_check_edges`, edge)
     return(tree)
   }
   nEdge <- dim(edge)[1]
@@ -457,6 +463,7 @@ Preorder.phylo <- function(tree, topologyOnly = FALSE) {
   startOrder <- attr(tree, "order")
   if (length(startOrder) && startOrder == "preorder") {
     # length(x) is twice as fast as !is.null(x)
+    .Call(`_TreeTools_check_edges`, tree[["edge"]])
     tree
   } else {
     edge <- tree[["edge"]]

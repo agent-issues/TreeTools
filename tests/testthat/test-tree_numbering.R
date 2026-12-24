@@ -526,3 +526,50 @@ test_that("Malformed trees don't cause crashes", {
   expect_postorder(reordered)
 })
 
+test_that("Trees that claim to be in order are checked", {
+  Ordered <- function(edge, order) {
+    structure(list(edge = edge, Nnode = 3L, tip.label = letters[1:4]),
+              class = "phylo", order = order)
+  }
+  Reorder <- list(preorder = list(Preorder, Cladewise, UnrootTree),
+                  cladewise = list(Cladewise),
+                  postorder = list(Postorder, ApePostorder),
+                  pruningwise = list(Pruningwise))
+  parent <- c(5, 6, 6, 5, 7, 7)
+  broken <- list(
+    "too many parents" = cbind(parent, c(6, 1, 2, 5, 3, 4)), # self-loop at root
+    "too many parents" = cbind(parent, c(6, 1, 2, 7, 3, 3)),
+    "form a cycle" = cbind(c(5, 6, 7, 5, 7, 6), c(1, 7, 6, 2, 3, 4)),
+    "must be numbered" = cbind(parent, c(6, 1, 2, 7, 3, 8)),
+    "must be numbered" = cbind(parent, c(6, 1, 2, 7, 3, 0)),
+    "must be numbered" = cbind(parent, c(6, 1, 2, 7, 3, NA)),
+    "must be numbered" = cbind(c(5, 6, 6, 9, 7, 7), c(6, 1, 2, 7, 3, 4)),
+    "`nTip`" = cbind(c(5, 6, 6, 5, 1, 1), c(6, 1, 2, 7, 3, 4))
+  )
+  for (i in seq_along(broken)) {
+    edge <- unname(broken[[i]])
+    storage.mode(edge) <- "integer"
+    for (order in names(Reorder)) for (Fn in Reorder[[order]]) {
+      expect_error(Fn(Ordered(edge, order)), names(broken)[[i]],
+                   info = paste(i, order))
+    }
+  }
+  expect_error(check_edges(matrix(1:3, 1)), "two columns")
+  expect_silent(check_edges(matrix(0L, 0, 2)))
+})
+
+test_that("Valid trees in the requested order are returned unchanged", {
+  # Nodes need not be numbered below their descendants
+  edge <- cbind(c(5L, 7L, 7L, 6L, 6L, 5L), c(7L, 1L, 6L, 2L, 3L, 4L))
+  for (order in c("preorder", "cladewise", "postorder", "pruningwise")) {
+    tree <- structure(list(edge = edge, Nnode = 3L, tip.label = letters[1:4]),
+                      class = "phylo", order = order)
+    Fn <- switch(order, preorder = Preorder, cladewise = Cladewise,
+                 postorder = Postorder, pruningwise = Pruningwise)
+    expect_identical(Fn(tree), tree)
+  }
+  for (tree in list(SingleTaxonTree("a"), StarTree(3), BalancedTree(9))) {
+    expect_identical(Preorder(Preorder(tree)), Preorder(tree))
+    expect_identical(Postorder(Postorder(tree)), Postorder(tree))
+  }
+})

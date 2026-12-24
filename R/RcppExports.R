@@ -21,6 +21,10 @@ ape_neworder_pruningwise <- function(n_tips, n_node, parent, child, n_edges) {
     .Call(`_TreeTools_ape_neworder_pruningwise`, n_tips, n_node, parent, child, n_edges)
 }
 
+check_edges <- function(edge) {
+    invisible(.Call(`_TreeTools_check_edges`, edge))
+}
+
 as_newick <- function(edge) {
     .Call(`_TreeTools_as_newick`, edge)
 }
