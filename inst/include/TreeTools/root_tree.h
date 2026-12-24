@@ -112,7 +112,7 @@ namespace TreeTools {
   // `outgroup` must be a leaf unless nodes already have their preorder numbers.
   //
   // Returns false if `edge` doesn't number its root as `root_node`, leaving
-  // the caller to renumber nodes and try again.
+  // the caller to renumber nodes and try again; or if the root has one child.
   inline bool root_then_preorder(const Rcpp::List& phy, const intx outgroup,
                            const Rcpp::IntegerMatrix& edge,
                            const intx root_node, Rcpp::List& ret) {
@@ -141,7 +141,8 @@ namespace TreeTools {
         ++root_edges_found;
       }
     }
-    if (edge_above[root_node] != none || edge_above[outgroup] == none) {
+    if (edge_above[root_node] != none || edge_above[outgroup] == none ||
+        root_edges_found == 1) {
       return false;
     }
 
@@ -212,6 +213,50 @@ namespace TreeTools {
     return true;
   }
 
+  // Remove the root of a tree, and the edge leading from it, until the root has
+  // more than one child. `edge` must be in preorder, such that the edge leading
+  // from the ith single-child node is edge i, and leads to the (i+1)th node.
+  // Sets `outgroup` to its number in the new tree; if it was one of the nodes
+  // removed, it becomes the root.
+  inline Rcpp::List remove_root_stem(const Rcpp::List& phy,
+                                     const Rcpp::IntegerMatrix& edge,
+                                     const Rcpp::NumericVector& weight,
+                                     const bool weighted,
+                                     const intx root_node, intx& outgroup) {
+    const intx n_edge = edge.nrow();
+    std::vector<int32> n_children(n_edge + 2);
+    for (intx i = n_edge; i--; ) {
+      ++n_children[edge(i, 0)];
+    }
+    intx stem = 0;
+    while (n_children[root_node + stem] == 1) {
+      ++stem;
+    }
+    if (outgroup >= root_node) {
+      outgroup = outgroup > root_node + stem ? outgroup - stem : root_node;
+    }
+
+    const intx kept = n_edge - stem;
+    Rcpp::IntegerMatrix new_edge(kept, 2);
+    for (intx i = kept; i--; ) {
+      const intx child = edge(i + stem, 1);
+      new_edge(i, 0) = edge(i + stem, 0) - stem;
+      new_edge(i, 1) = child < root_node ? child : child - stem;
+    }
+
+    // A shallow copy suffices, as elements are replaced rather than modified
+    Rcpp::List ret(Rf_shallow_duplicate(phy));
+    ret["edge"] = new_edge;
+    const intx n_node = phy["Nnode"];
+    ret["Nnode"] = n_node - stem;
+    if (weighted) {
+      ret["edge.length"] = Rcpp::NumericVector(weight.begin() + stem,
+                                               weight.end());
+    }
+    ret.attr("order") = "preorder";
+    return ret;
+  }
+
   // Input `phy` may be in ANY valid edge order: it is preordered internally
   // (preorder_edges_and_nodes), so callers need not preorder first.
   // The result is ALWAYS returned in preorder, on every path including the
@@ -223,6 +268,8 @@ namespace TreeTools {
   // NB: node numbers are reassigned by the preorder, so a node specified by
   // number refers to the input numbering, not the output's.
   // NB: input must follow the phylo convention root_node == n_tip + 1.
+  // A root with a single child is removed before moving the root elsewhere:
+  // left in place, it would become a node with no children.
   // Tests in tests/testthat/test-root_tree.h.R.
   //
   //  [[Rcpp::export]]
@@ -294,6 +341,13 @@ namespace TreeTools {
         }
         ++root_edges_found;
       }
+    }
+
+    if (root_edges_found == 1) {
+      intx new_outgroup = outgroup;
+      const Rcpp::List trimmed = remove_root_stem(phy, edge, weight, weighted,
+                                                  root_node, new_outgroup);
+      return root_on_node(trimmed, new_outgroup);
     }
 
     intx invert_next = edge_above[outgroup];

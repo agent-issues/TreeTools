@@ -12,7 +12,13 @@
     gave correct lengths for trees that were unrooted.
   - Path lengths between leaves no longer change when a tree is rooted. The
     new root is placed at the outgroup end of the edge that leads to it.
-- `RootOnNode()` no longer deletes the last leaf of a tree when unrooting on it.
+- `RootOnNode()` no longer deletes the last leaf of a tree when unrooting on it,
+  nor a leaf of a tree that has only two.
+- `RootTree()`, `RootOnNode()` and `root_on_node()` no longer return an invalid
+  tree if the root has a single child, as in `((a, b, c));`. The root and the
+  edge that leads from it are removed before the tree is rooted.
+  The C++ header `root_tree.h` is affected; packages that use this header will
+  benefit on recompiling.
 
 ## Corrected edge lengths when dropping leaves
 

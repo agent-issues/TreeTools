@@ -27,6 +27,8 @@
 #' preorder. Node labels are not retained.
 #' If the tree has edge lengths, path lengths between leaves are unchanged:
 #' the new root is placed at the outgroup end of the edge that leads to it.
+#' If the root of `tree` has a single child, the root and the edge that leads
+#' from it are removed before the tree is rooted.
 #'
 #' @examples
 #' tree <- PectinateTree(8)
@@ -65,6 +67,35 @@ RootTree <- function(tree, outgroupTips, fallback = NULL) {
   }
 }
 
+# Number of nodes between the root and the first node with multiple children.
+# `edge` must be in preorder: any such nodes thus correspond to its first edges.
+# Assumes that a root with a single child has multiple leaves.
+.RootStem <- function(edge) {
+  parent <- edge[, 1]
+  match(TRUE, tabulate(parent - parent[[1]] + 1L) > 1L) - 1L
+}
+
+# Remove nodes counted by .RootStem() from an edge matrix in preorder
+.RemoveRootStem <- function(edge, stem) {
+  root <- edge[[1]]
+  edge <- edge[-seq_len(stem), , drop = FALSE]
+  isNode <- edge > root
+  edge[isNode] <- edge[isNode] - stem
+  edge
+}
+
+# Remove the root of a tree, and the edge leading from it, until the root has
+# multiple children. `tree` must be in preorder, with a root with one child.
+.TrimRoot <- function(tree) {
+  stem <- .RootStem(tree[["edge"]])
+  tree[["edge"]] <- .RemoveRootStem(tree[["edge"]], stem)
+  tree[["Nnode"]] <- tree[["Nnode"]] - stem
+  # Subsetting NULL returns NULL
+  tree[["edge.length"]] <- tree[["edge.length"]][-seq_len(stem)]
+  tree[["node.label"]] <- tree[["node.label"]][-seq_len(stem)]
+  tree
+}
+
 #' @export
 RootTree.phylo <- function(tree, outgroupTips, fallback = NULL) {
   if (missing(outgroupTips) ||
@@ -92,6 +123,10 @@ RootTree.phylo <- function(tree, outgroupTips, fallback = NULL) {
     outgroup <- setdiff(seq_len(nTip), outgroupTips)
   } else {
     ancestor <- outgroup_ancestor(tree[["edge"]], outgroupTips)
+    if (ancestor[[3]] == 1L && nTip > 1L) {
+      tree <- .TrimRoot(tree)
+      ancestor <- outgroup_ancestor(tree[["edge"]], outgroupTips)
+    }
     lca <- ancestor[[1]]
     rootNode <- nTip + 1L
     if (lca == rootNode) {
@@ -134,6 +169,12 @@ RootTree.matrix <- function(tree, outgroupTips, fallback = NULL) {
     outgroup <- outgroupTips
   } else {
     ancestor <- outgroup_ancestor(tree, outgroupTips)
+    if (ancestor[[3]] == 1L && rootNode > 2L) {
+      stem <- .RootStem(tree)
+      tree <- .RemoveRootStem(tree, stem)
+      nNode <- nNode - stem
+      ancestor <- outgroup_ancestor(tree, outgroupTips)
+    }
     lca <- ancestor[[1]]
     
     if (lca == rootNode) {
@@ -191,7 +232,34 @@ RootOnNode.phylo <- function(tree, node, resolveRoot = FALSE) {
   nodeParentEdge <- child == node
   rootEdges <- !parent %fin% child
   rootNode <- parent[rootEdges][1]
-  rooted <- sum(rootEdges) == 2L
+  if (!all(parent[rootEdges] == rootNode)) {
+    stop("Invalid tree: more than one node has no parent")
+  }
+  nRootEdges <- sum(rootEdges)
+  if (nRootEdges == 1L) {
+    # Check that edges form a tree: removing one might hide that they don't
+    RenumberTree(parent, child)
+    # Remove the root, and the edge that leads from it: if the root moved
+    # elsewhere, this node would be left with no children
+    newRoot <- child[rootEdges]
+    if (NTip(tree) < 2L) {
+      # A single leaf can't be rooted elsewhere
+      return(Preorder(tree))
+    }
+    Renumber <- function(x) {
+      x[x == newRoot] <- rootNode
+      x[x > newRoot] <- x[x > newRoot] - 1L
+      x
+    }
+    tree[["edge"]] <- Renumber(edge[!rootEdges, , drop = FALSE])
+    tree[["Nnode"]] <- tree[["Nnode"]] - 1L
+    if (hasWeight) {
+      tree[["edge.length"]] <- weight[!rootEdges]
+    }
+    attr(tree, "order") <- NULL
+    return(RootOnNode(tree, Renumber(node), resolveRoot))
+  }
+  rooted <- nRootEdges == 2L
 
   if (any(nodeParentEdge)) {
     if (rooted) {
@@ -204,6 +272,10 @@ RootOnNode.phylo <- function(tree, node, resolveRoot = FALSE) {
         if (!resolveRoot) {
           if (node <= NTip(tree)) {
             node <- rootChildren[rootChildren != node]
+            if (node <= NTip(tree)) {
+              # A tree with two leaves can't be unrooted
+              return(Preorder(tree))
+            }
           }
           deletedEdge  <- child == node
           if (hasWeight) {

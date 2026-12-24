@@ -41,6 +41,8 @@ clade that contains the specified tips, with edges and nodes numbered in
 preorder. Node labels are not retained.
 If the tree has edge lengths, path lengths between leaves are unchanged:
 the new root is placed at the outgroup end of the edge that leads to it.
+If the root of \code{tree} has a single child, the root and the edge that leads
+from it are removed before the tree is rooted.
 
 \code{RootOnNode()} returns a tree of class \code{phylo}, rooted on the
 requested \code{node} and ordered in \code{\link{Preorder}}.
