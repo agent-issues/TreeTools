@@ -1,4 +1,4 @@
-# TreeTools 2.5.0.9008 (development) #
+# TreeTools 2.5.0.9009 (development) #
 
 ## Corrected edge lengths when rooting trees
 
@@ -70,6 +70,11 @@
   Previously, it gave an error if no clade contained the outgroup but not all
   leaves; ignored `fallback`; and did not root on the one leaf omitted from
   an outgroup.
+- `RoguePlot()` and `ArtificialExtinction()` recognize accented and other
+  non-English leaf names even if `tip` or `template` has a different encoding
+  from the trees or dataset, as may happen when they are read from different
+  files. Previously, `RoguePlot()` gave an error, and `ArtificialExtinction()`
+  could sample replacement tokens from the template itself.
 - `Subsplit()` retains leaf labels and split names when `splits` contains a
   single split, and returns an object of the correct dimensions when `tips`
   specifies a single leaf.
