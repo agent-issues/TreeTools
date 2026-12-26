@@ -1,7 +1,9 @@
 #include <Rcpp/Lightest>
 #include <algorithm> /* for max */
 #include <climits> /* for INT_MAX */
+#include <cstdint> /* for uint64_t */
 #include <numeric> /* for iota */
+#include <unordered_map>
 #include <vector>
 
 using namespace Rcpp;
@@ -280,6 +282,121 @@ IntegerVector node_label_order(const IntegerMatrix new_edge,
   int* r = ret.begin();
   for (int i = 0; i != n_node; ++i) {
     r[i] = m[i] == NA_INTEGER ? NA_INTEGER : m[i] - n_tip;
+  }
+  return ret;
+}
+
+// Well-mixed 64-bit value for each leaf (SplitMix64; Steele et al. 2014,
+// doi:10.1145/2660193.2660195). Combining leaves' values with XOR gives each
+// set of leaves a key; two sets in a tree of 10 000 leaves share a key with a
+// probability of around 1e-11.
+static inline uint64_t leaf_key(uint64_t x) {
+  x *= 0x9e3779b97f4a7c15ULL;
+  x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
+  x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
+  return x ^ (x >> 31);
+}
+
+// Lists internal nodes such that each follows its parent, and calculates the
+// key of the leaves below each vertex.
+static void clade_keys(const IntegerMatrix& edge, const int n_tip,
+                       std::vector<int>& nodes, std::vector<uint64_t>& key) {
+  const int n_edge = edge.nrow();
+  const int n_vert = n_edge + 1;
+  const int* parent = edge.begin();
+  const int* child = parent + n_edge;
+  if (n_tip < 1 || n_tip > n_edge) {
+    stop("`n_tip` must be between 1 and the number of edges");
+  }
+  std::vector<int> parent_of(n_vert + 1);
+  std::vector<int> pending(n_vert + 1); // Children yet to be processed
+  for (int i = 0; i != n_edge; ++i) {
+    const int pa = parent[i];
+    const int ch = child[i];
+    if (pa <= n_tip || pa > n_vert || ch < 1 || ch > n_vert || parent_of[ch]) {
+      stop("Invalid tree: cannot match node labels");
+    }
+    parent_of[ch] = pa;
+    ++pending[pa];
+  }
+  key.assign(n_vert + 1, 0);
+  nodes.clear();
+  nodes.reserve(n_vert - n_tip);
+  for (int tip = 1; tip <= n_tip; ++tip) {
+    key[tip] = leaf_key(tip);
+    int v = tip;
+    while (parent_of[v]) {
+      const int pa = parent_of[v];
+      key[pa] ^= key[v];
+      if (--pending[pa]) {
+        break;
+      }
+      nodes.push_back(pa);
+      v = pa;
+    }
+  }
+  std::reverse(nodes.begin(), nodes.end());
+}
+
+// For each internal node of a rerooted tree, the index of the node of the
+// original tree whose label marks the same split; NA if there is none.
+//
+// A label belongs to the split between leaves below its node and all others.
+// A node first takes the label of the original node with the same leaves below
+// it. If that has no label, it takes that of a node with all other leaves below
+// it, unless the new tree also contains such a node. No label is used twice.
+// The root marks no split; its label remains at the root.
+// [[Rcpp::export]]
+IntegerVector split_label_order(const IntegerMatrix new_edge,
+                                const IntegerMatrix old_edge,
+                                const int n_tip,
+                                const LogicalVector has_label) {
+  std::vector<int> old_nodes, new_nodes;
+  std::vector<uint64_t> old_key, new_key;
+  clade_keys(old_edge, n_tip, old_nodes, old_key);
+  clade_keys(new_edge, n_tip, new_nodes, new_key);
+  
+  uint64_t all_leaves = 0;
+  for (int tip = 1; tip <= n_tip; ++tip) {
+    all_leaves ^= leaf_key(tip);
+  }
+  
+  // Nodes with a single child share their clade with that child. Hence store
+  // chains of nodes with each clade, those nearest the root first.
+  std::unordered_map<uint64_t, int> first_with;
+  first_with.reserve(old_nodes.size());
+  std::vector<int> next_with(old_edge.nrow() + 2);
+  for (auto it = old_nodes.rbegin(); it != old_nodes.rend(); ++it) {
+    const int index = *it - n_tip - 1;
+    if (index < has_label.size() && has_label[index]) {
+      int& first = first_with[old_key[*it]];
+      next_with[*it] = first;
+      first = *it;
+    }
+  }
+  
+  IntegerVector ret(new_nodes.size(), NA_INTEGER);
+  auto take_label = [&](const int node, const uint64_t key) {
+    const auto found = first_with.find(key);
+    if (found == first_with.end() || !found->second) {
+      return false;
+    }
+    ret[node - n_tip - 1] = found->second - n_tip;
+    found->second = next_with[found->second];
+    return true;
+  };
+  
+  std::vector<int> unlabelled;
+  for (const int node : new_nodes) {
+    if (!take_label(node, new_key[node])) {
+      unlabelled.push_back(node);
+    }
+  }
+  for (const int node : unlabelled) {
+    // Any label still available belongs to a clade that is not in the new tree
+    if (new_key[node] != all_leaves) {
+      take_label(node, all_leaves ^ new_key[node]);
+    }
   }
   return ret;
 }

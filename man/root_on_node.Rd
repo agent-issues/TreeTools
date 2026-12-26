@@ -16,7 +16,8 @@ outgroup.}
 }
 \value{
 \code{root_on_node()} returns \code{phy} rooted on the specified node, in
-preorder, with nodes renumbered accordingly.
+preorder, with nodes renumbered accordingly. Any \code{node.label} entry is
+updated as described in \code{\link[=RootTree]{RootTree()}}.
 }
 \description{
 Direct entry point to \code{root_on_node()}; recommended for expert use only.

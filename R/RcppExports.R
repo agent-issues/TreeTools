@@ -97,6 +97,10 @@ node_label_order <- function(new_edge, old_edge, n_tip) {
     .Call(`_TreeTools_node_label_order`, new_edge, old_edge, n_tip)
 }
 
+split_label_order <- function(new_edge, old_edge, n_tip, has_label) {
+    .Call(`_TreeTools_split_label_order`, new_edge, old_edge, n_tip, has_label)
+}
+
 minimum_spanning_tree <- function(order) {
     .Call(`_TreeTools_minimum_spanning_tree`, order)
 }

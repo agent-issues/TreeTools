@@ -1,4 +1,4 @@
-# TreeTools 2.5.0.9007 (development) #
+# TreeTools 2.5.0.9008 (development) #
 
 ## Corrected edge lengths when rooting trees
 
@@ -19,6 +19,15 @@
   edge that leads from it are removed before the tree is rooted.
   The C++ header `root_tree.h` is affected; packages that use this header will
   benefit on recompiling.
+
+## Corrected node labels when rooting trees
+
+- `RootTree()`, `RootOnNode()`, `root_on_node()` and `UnrootTree()` keep each
+  **node label** with the split that it marks. Previously, labels could end up
+  at an unrelated node, without warning. **Support values displayed on trees
+  that were labelled before being rooted or unrooted should be checked.**
+  - All versions up to 2.5.0 are affected.
+  - Trees labelled after rooting are not affected.
 
 ## Corrected edge lengths when dropping leaves
 
