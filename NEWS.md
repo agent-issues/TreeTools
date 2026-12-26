@@ -71,8 +71,9 @@
   returned by `Preorder()`; use `UnrootTree()` instead.
 - `Preorder()` and `Postorder()` no longer repeat one node label in place of
   another where a node has a single child.
-- `Pruningwise()` no longer returns an invalid tree if the root has a single
-  child. `Cladewise()`, `ApePostorder()` and `Pruningwise()` accept trees with
+- `Pruningwise()` no longer returns an invalid tree, or crashes R by writing
+  past the end of its result, if the root has a single child.
+  Versions up to 2.5.0 are affected. `Cladewise()`, `ApePostorder()` and `Pruningwise()` accept trees with
   as many internal nodes as leaves, such as `((a, b));`.
 - `RootTree()` roots an edge matrix just as it would the corresponding tree.
   Previously, it gave an error if no clade contained the outgroup but not all
