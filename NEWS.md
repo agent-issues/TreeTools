@@ -1,4 +1,4 @@
-# TreeTools 2.5.0.9009 (development) #
+# TreeTools 2.5.0.9010 (development) #
 
 ## Corrected edge lengths when rooting trees
 
@@ -87,6 +87,11 @@
   excluded from, each split.
 - `MatrixToPhyDat()` uses the row names of `tokens` as leaf labels even if the
   row names themselves bear names, as when they are obtained using `unlist()`.
+- `ReadCharacters()`, `ReadAsPhyDat()` and `ReadNotes()` read an apostrophe that
+  is written as two within a quoted taxon name, so `'O''Brien'` becomes
+  `O'Brien`. Previously, the apostrophes were left doubled; if the name also
+  contained a space, reading failed, or the taxon was given incorrect character
+  states.
 - `ReadCharacters()`, `ReadTntCharacters()` and their `phyDat` equivalents warn
   when a taxon is listed again after all its characters have been read, and use
   its first entry.  Previously, later entries were dropped silently, or, if the
