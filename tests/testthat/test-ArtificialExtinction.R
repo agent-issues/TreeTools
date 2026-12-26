@@ -45,3 +45,23 @@ test_that("Replacements ok", {
   suppressWarnings(expect_gt(chisq.test(as.integer(
     ArtEx(dataset, 1, 2, "binary", "binary")[1, ]))$p.value, 0.05))
 })
+
+test_that("Templates may be named in a different encoding", {
+  # Escapes are marked as UTF-8 in every locale
+  template <- "Zo\u00eb"
+  dataset <- matrix(c(0, 1, 0, 1,
+                      1, "?", 0, "?",
+                      0, 0, 1, 1), 3, 4, byrow = TRUE,
+                    dimnames = list(c("subject", template, "other"), NULL))
+  latin1 <- iconv(template, "UTF-8", "latin1")
+  expect_equal(Encoding(latin1), "latin1")
+
+  Extinguish <- function(template) {
+    set.seed(0)
+    lapply(1:20, function(i) {
+      ArtificialExtinction(dataset, "subject", template, sampleFrom = NULL,
+                           replaceAmbiguous = "freq", replaceCoded = "freq")
+    })
+  }
+  expect_equal(Extinguish(latin1), Extinguish(template))
+})

@@ -63,7 +63,9 @@ ApeTime <- function(filepath, format = "double") {
 #' @export
 ExtractTaxa <- function(matrixLines, character_num = NULL,
                          continuous = FALSE, nChar = NA_integer_) {
-  taxonLine.pattern <- "('([^']+)'|\"([^\"+])\"|(\\S+))\\s+(.+)$"
+  # Within single quotes, an apostrophe is written as two: 'O''Brien'
+  taxonLine.pattern <-
+    "('((?:[^']++|'')++)'|\"([^\"+])\"|(\\S+))\\s+(.+)$"
   # Also recognise taxon-name-only lines (name without data on the same line,
   # used e.g. in TNT files where data runs across multiple lines per taxon)
   nameOnly.pattern <- "^[\\p{L}\\p{Pi}\\p{Pf}][^\\s]*$"
@@ -79,6 +81,9 @@ ExtractTaxa <- function(matrixLines, character_num = NULL,
 
 
   taxa <- sub(taxonLine.pattern, "\\2\\3\\4", matrixLines, perl = TRUE)
+  hasApostrophe <- grepl("^\\s*'(?:[^']++|'')++'\\s", matrixLines, perl = TRUE) &
+    grepl("''", taxa, fixed = TRUE)
+  taxa[hasApostrophe] <- gsub("''", "'", taxa[hasApostrophe], fixed = TRUE)
   taxa <- gsub(" ", "_", taxa, fixed=TRUE)
   # Strip TNT @taxonomy classification suffixes (e.g. Name_@Family_Genus)
   taxa <- sub("@\\S*$", "", taxa, perl = TRUE)
@@ -719,7 +724,10 @@ ReadNotes <- function(filepath, encoding = "UTF8") {
       taxaLines <- lines[(taxLabels + 1):taxaEnd]
       taxon.matches <- grepl(taxon.pattern, taxaLines, perl = TRUE)
       if (sum(taxon.matches) == nTax) {
-        taxa <- gsub(taxon.pattern, "\\1", taxaLines[taxon.matches], perl = TRUE)
+        taxaLines <- taxaLines[taxon.matches]
+        taxa <- gsub(taxon.pattern, "\\1", taxaLines, perl = TRUE)
+        quoted <- grepl("^\\s*'", taxaLines, perl = TRUE)
+        taxa[quoted] <- gsub("''", "'", taxa[quoted], fixed = TRUE)
         taxa <- gsub(" ", "_", taxa, fixed = TRUE)
       } else {
         taxa <- gsub(taxon.pattern, "\\1", taxaLines[taxon.matches], perl = TRUE)

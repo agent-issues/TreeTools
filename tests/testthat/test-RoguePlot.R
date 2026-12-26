@@ -194,3 +194,24 @@ test_that("Complex rogue plot", {
   }
   vdiffr::expect_doppelganger("RoguePlot(trees2)", RoguePlotTest)
 })
+
+test_that("RoguePlot() finds tips whose names have another encoding", {
+  # Escapes are marked as UTF-8 in every locale
+  utf8 <- c("Zo\u00eb", "caf\u00e9", "plain", "x", "y")
+  latin1 <- iconv(utf8, "UTF-8", "latin1")
+  expect_equal(Encoding(latin1[1:2]), rep("latin1", 2))
+
+  trees <- lapply(1:3, function(i) AddTip(BalancedTree(utf8[-1]), i, utf8[1]))
+  expected <- RoguePlot(trees, utf8[1], plot = FALSE)
+  expect_equal(RoguePlot(trees, latin1[1], plot = FALSE), expected)
+
+  latinTrees <- lapply(trees, function(tr) {
+    tr[["tip.label"]] <- iconv(tr[["tip.label"]], "UTF-8", "latin1")
+    tr
+  })
+  expect_equal(RoguePlot(latinTrees, utf8[1], plot = FALSE), expected)
+
+  # Trees that do not agree on encoding
+  expect_equal(RoguePlot(c(trees[1], latinTrees[2:3]), utf8[1], plot = FALSE),
+               expected)
+})

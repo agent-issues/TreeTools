@@ -433,3 +433,67 @@ test_that("as_newick() fails gracefully", {
   expect_error(as_newick(matrix(c(4, 4, 3, 0:2), 3, 2)),
                "`edge` is malformed")
 })
+
+test_that("Doubled apostrophes in quoted taxon names are read", {
+  WriteNexus <- function(taxa, states = c("0101", "01(01)1", "1?-1", "0011")) {
+    path <- tempfile(fileext = ".nex")
+    writeLines(c(
+      "#NEXUS",
+      "BEGIN DATA;",
+      paste0("DIMENSIONS NTAX=", length(taxa), " NCHAR=4;"),
+      "FORMAT DATATYPE=STANDARD MISSING=? GAP=- SYMBOLS=\"01\";",
+      "CHARSTATELABELS",
+      paste0(1:4, " 'Char ", 1:4, "' / absent present", c(",", ",", ",", "")),
+      ";",
+      "MATRIX",
+      paste0("  ", taxa, "  ", states),
+      ";",
+      "END;"
+    ), path)
+    path
+  }
+
+  written <- c("'O''Brien'", "'O''Brien''s sp'", "'''tis'", "'dogs'''")
+  read <- c("O'Brien", "O'Brien's_sp", "'tis", "dogs'")
+  plain <- c("w", "x", "y", "z")
+  expected <- ReadCharacters(WriteNexus(plain))
+  rownames(expected) <- read
+  expect_equal(ReadCharacters(WriteNexus(written)), expected)
+  expect_equal(PhyDatToMatrix(ReadAsPhyDat(WriteNexus(written))),
+               PhyDatToMatrix(MatrixToPhyDat(expected)))
+
+  # A taxon need not be listed first
+  mixed <- ReadCharacters(WriteNexus(c(plain[1:2], written[2], plain[4])))
+  expect_equal(rownames(mixed), c("w", "x", read[2], "z"))
+  expect_equal(unname(mixed), unname(expected))
+
+  # Interleaved blocks belong to the same taxon
+  interleaved <- WriteNexus(rep(written[1:2], 2), c("01", "01", "01", "(01)1"))
+  expect_equal(rownames(ReadCharacters(interleaved)), read[1:2])
+  expect_equal(ReadCharacters(interleaved), expected[1:2, ], ignore_attr = TRUE)
+
+  # Other names are unchanged
+  unchanged <- c("O'Brien", "'a'", "O''Brien", "'c d'")
+  expect_equal(rownames(ReadCharacters(WriteNexus(unchanged))),
+               c("O'Brien", "a", "O''Brien", "c_d"))
+})
+
+test_that("ReadNotes() reads doubled apostrophes in TAXLABELS", {
+  path <- tempfile(fileext = ".nex")
+  writeLines(c(
+    "#NEXUS",
+    "BEGIN TAXA;",
+    "  DIMENSIONS NTAX=3;",
+    "  TAXLABELS",
+    "    'O''Brien sp'",
+    "    'dogs'''",
+    "    Un''quoted",
+    "  ;",
+    "END;",
+    "BEGIN NOTES;",
+    paste0("  TEXT TAXON = ", 1:3, " CHARACTER = 1 TEXT = 'Note ", 1:3, "';"),
+    "END;"
+  ), path)
+  expect_equal(names(ReadNotes(path)[[1]][[2]]),
+               c("O'Brien_sp", "dogs'", "Un''quoted"))
+})
