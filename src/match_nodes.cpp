@@ -1,5 +1,5 @@
 #include <Rcpp/Lightest>
-#include <algorithm> /* for max */
+#include <algorithm> /* for max, max_element, none_of */
 #include <climits> /* for INT_MAX */
 #include <cstdint> /* for uint64_t */
 #include <numeric> /* for iota */
@@ -264,6 +264,61 @@ IntegerVector match_clades(const IntegerMatrix x_edge,
   return ret;
 }
 
+// match_clades() gives a node with a single child the same match as that child,
+// as the same tips are below each. Match chains of such nodes one by one,
+// starting from the node nearest the root, so that no label is repeated.
+static void label_chains(const IntegerMatrix& new_edge,
+                         const IntegerMatrix& old_edge,
+                         const IntegerVector& map, const int n_tip,
+                         IntegerVector& ret) {
+  const int n_vert = map.size();
+  // For each vertex: 0, no child; -1, multiple children; else, its only child
+  auto only_children = [](const IntegerMatrix& edge, const int size) {
+    std::vector<int> only(size + 1);
+    const int n_edge = edge.nrow();
+    for (int i = 0; i != n_edge; ++i) {
+      int& child = only[edge(i, 0)];
+      child = child ? -1 : edge(i, 1);
+    }
+    return only;
+  };
+  const std::vector<int> new_only = only_children(new_edge, n_vert);
+  if (std::none_of(new_only.begin(), new_only.end(),
+                   [](const int child) { return child > 0; })) {
+    return;
+  }
+  
+  // match_clades() has checked that these edges form a tree
+  const int old_vert = *std::max_element(old_edge.begin(), old_edge.end());
+  const std::vector<int> old_only = only_children(old_edge, old_vert);
+  std::vector<int> old_above(old_vert + 1); // Parent, if it has one child
+  for (int v = 1; v <= old_vert; ++v) {
+    if (old_only[v] > 0) old_above[old_only[v]] = v;
+  }
+  std::vector<char> below_chain(n_vert + 1);
+  for (int v = 1; v <= n_vert; ++v) {
+    if (new_only[v] > 0) below_chain[new_only[v]] = 1;
+  }
+  
+  for (int top = n_tip + 1; top <= n_vert; ++top) {
+    if (new_only[top] < 1 || below_chain[top] || map[top - 1] == NA_INTEGER) {
+      continue;
+    }
+    int old_node = map[top - 1];
+    while (old_above[old_node]) {
+      old_node = old_above[old_node];
+    }
+    for (int v = top; v > n_tip; v = new_only[v]) {
+      if (old_node > n_tip) {
+        ret[v - n_tip - 1] = old_node - n_tip;
+        old_node = std::max(old_only[old_node], 0);
+      } else {
+        ret[v - n_tip - 1] = NA_INTEGER; // More nodes than in original chain
+      }
+    }
+  }
+}
+
 // For each internal node of a renumbered tree, the index (into the original
 // `node.label` vector) of the corresponding node of the original tree.
 // Both trees must have tips 1..n_tip and internal nodes numbered from
@@ -283,6 +338,7 @@ IntegerVector node_label_order(const IntegerMatrix new_edge,
   for (int i = 0; i != n_node; ++i) {
     r[i] = m[i] == NA_INTEGER ? NA_INTEGER : m[i] - n_tip;
   }
+  label_chains(new_edge, old_edge, map, n_tip, ret);
   return ret;
 }
 

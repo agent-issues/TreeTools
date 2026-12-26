@@ -110,7 +110,6 @@ test_that("Unusual node labels are supported", {
   
   # Nodes with one child
   tree <- Rooted("((((a,b)),c),(d));")
-  # Label afterwards, as Preorder() may not distinguish nodes with one child
   tree[["node.label"]] <- c("r", "abc", "AB", "ab", "D")
   expect_setequal(RootTree(tree, "c")[["node.label"]],
                   c("ab", "AB", "", "D", "r"))

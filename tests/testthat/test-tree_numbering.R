@@ -601,3 +601,43 @@ test_that("Trees whose root has a single child can be reordered", {
     }
   }
 })
+
+test_that("Labels of nodes with a single child are not repeated", {
+  Labels <- function(tree) tree[["node.label"]]
+  Read <- function(text) ape::read.tree(text = text)
+  
+  expect_equal(Labels(Preorder(Read("(((a,b)x,c)y)z;"))), c("z", "y", "x"))
+  expect_equal(Labels(Preorder(Read("((((a,b)w)x,c)y)z;"))),
+               c("z", "y", "x", "w"))
+  # Chains that lead to a leaf
+  expect_equal(Labels(Preorder(Read("(((c)C1)C2,(a,b)ab)r;"))),
+               c("r", "C2", "C1", "ab"))
+  oneLeaf <- structure(list(edge = cbind(4:2, c(1L, 4:3)), Nnode = 3L,
+                            tip.label = "a", node.label = c("A3", "A2", "A1")),
+                       class = "phylo")
+  expect_equal(Labels(Preorder(oneLeaf)), c("A3", "A2", "A1"))
+  
+  for (text in c("(((a,b)x,c)y)z;", "((((a,b)w)x,c)y)z;",
+                 "((((a)A1)A2,b)ab,((c,d)cd)CD,e)r;", "((a,b)ab,(c,d)cd)r;")) {
+    tree <- Read(text)
+    preordered <- Preorder(tree)
+    nEdge <- dim(tree[["edge"]])[[1]]
+    shuffled <- tree
+    shuffled[["edge"]] <- tree[["edge"]][nEdge:1, ]
+    attr(shuffled, "order") <- NULL
+    expect_equal(Preorder(shuffled), preordered, info = text)
+    expect_equal(sort(Labels(preordered)), sort(Labels(tree)), info = text)
+    
+    # Postorder() numbers nodes as Preorder() does
+    for (input in list(tree, preordered, shuffled)) {
+      expect_equal(Labels(Postorder(input)), Labels(preordered), info = text)
+      expect_equal(ape::write.tree(Preorder(Postorder(input))),
+                   ape::write.tree(preordered), info = text)
+    }
+  }
+  
+  # More nodes in the new tree than the old
+  expect_equal(node_label_order(cbind(c(3:5, 5L), c(4:5, 1:2)),
+                                cbind(c(3L, 4L, 4L), c(4L, 1L, 2L)), 2),
+               c(1, 2, NA))
+})
