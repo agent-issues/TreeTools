@@ -12,7 +12,12 @@
 # fastmatch::fmatch and fastmatch's operator, preserving its cached-hash speed-up
 # at zero shim overhead. When fastmatch is absent -- or disabled for testing via
 # options(TreeTools.fastmatch = FALSE) -- the base equivalents defined below are
-# used. They return results identical to fastmatch for every input.
+# used. They return results identical to fastmatch, with one exception.
+#
+# fastmatch compares strings by address, so does not match a string to the same
+# string in a different encoding, as when leaf labels are read from different
+# files. Use base match() or %in% for leaf labels and other text that users
+# supply; use these functions only for numbers and ASCII strings.
 
 # Fallback for fastmatch::fmatch(). fmatch()'s formals and semantics match
 # base::match() exactly (nomatch = NA_integer_, incomparables = NULL), so the

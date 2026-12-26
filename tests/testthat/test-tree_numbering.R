@@ -526,3 +526,118 @@ test_that("Malformed trees don't cause crashes", {
   expect_postorder(reordered)
 })
 
+test_that("Trees that claim to be in order are checked", {
+  Ordered <- function(edge, order) {
+    structure(list(edge = edge, Nnode = 3L, tip.label = letters[1:4]),
+              class = "phylo", order = order)
+  }
+  Reorder <- list(preorder = list(Preorder, Cladewise, UnrootTree),
+                  cladewise = list(Cladewise),
+                  postorder = list(Postorder, ApePostorder),
+                  pruningwise = list(Pruningwise))
+  parent <- c(5, 6, 6, 5, 7, 7)
+  broken <- list(
+    "too many parents" = cbind(parent, c(6, 1, 2, 5, 3, 4)), # self-loop at root
+    "too many parents" = cbind(parent, c(6, 1, 2, 7, 3, 3)),
+    "form a cycle" = cbind(c(5, 6, 7, 5, 7, 6), c(1, 7, 6, 2, 3, 4)),
+    "must be numbered" = cbind(parent, c(6, 1, 2, 7, 3, 8)),
+    "must be numbered" = cbind(parent, c(6, 1, 2, 7, 3, 0)),
+    "must be numbered" = cbind(parent, c(6, 1, 2, 7, 3, NA)),
+    "must be numbered" = cbind(c(5, 6, 6, 9, 7, 7), c(6, 1, 2, 7, 3, 4)),
+    "`nTip`" = cbind(c(5, 6, 6, 5, 1, 1), c(6, 1, 2, 7, 3, 4))
+  )
+  for (i in seq_along(broken)) {
+    edge <- unname(broken[[i]])
+    storage.mode(edge) <- "integer"
+    for (order in names(Reorder)) for (Fn in Reorder[[order]]) {
+      expect_error(Fn(Ordered(edge, order)), names(broken)[[i]],
+                   info = paste(i, order))
+    }
+  }
+  expect_error(check_edges(matrix(1:3, 1)), "two columns")
+  expect_silent(check_edges(matrix(0L, 0, 2)))
+})
+
+test_that("Valid trees in the requested order are returned unchanged", {
+  # Nodes need not be numbered below their descendants
+  edge <- cbind(c(5L, 7L, 7L, 6L, 6L, 5L), c(7L, 1L, 6L, 2L, 3L, 4L))
+  for (order in c("preorder", "cladewise", "postorder", "pruningwise")) {
+    tree <- structure(list(edge = edge, Nnode = 3L, tip.label = letters[1:4]),
+                      class = "phylo", order = order)
+    Fn <- switch(order, preorder = Preorder, cladewise = Cladewise,
+                 postorder = Postorder, pruningwise = Pruningwise)
+    expect_identical(Fn(tree), tree)
+  }
+  for (tree in list(SingleTaxonTree("a"), StarTree(3), BalancedTree(9))) {
+    expect_identical(Preorder(Preorder(tree)), Preorder(tree))
+    expect_identical(Postorder(Postorder(tree)), Postorder(tree))
+  }
+})
+
+test_that("Trees whose root has a single child can be reordered", {
+  for (text in c("((a,b));", "((a,b,c));", "(((a,b),c,d));", "((((a,b),c,d)));",
+                 "((((((a,b),c),d),e),f,g));", "(((a,b),(c,(d,e),f)));",
+                 "((a,(b,c),(d)));", "((((a))),b,(c,d,e));")) {
+    tree <- ape::read.tree(text = text)
+    tree[["edge.length"]] <- seq_len(dim(tree[["edge"]])[[1]])
+    preordered <- Preorder(tree)
+    for (input in list(tree, preordered, Postorder(tree),
+                       `attr<-`(tree, "order", NULL))) {
+      for (Reorder in list(Cladewise, ApePostorder, Pruningwise)) {
+        reordered <- Reorder(input)
+        # The same edges, with the same lengths
+        Edges <- function(x) {
+          sort(paste(x[["edge"]][, 1], x[["edge"]][, 2], x[["edge.length"]]))
+        }
+        expect_equal(Edges(reordered), Edges(input), info = text)
+        expect_equal(Preorder(`attr<-`(reordered, "order", NULL)), preordered,
+                     info = text)
+      }
+      # Each node's descendants are listed before it, and its edges together
+      edge <- Pruningwise(input)[["edge"]]
+      below <- match(edge[, 2], edge[, 1])
+      expect_true(all(is.na(below) | below < seq_along(below)), info = text)
+      expect_equal(anyDuplicated(rle(edge[, 1])[["values"]]), 0, info = text)
+    }
+  }
+})
+
+test_that("Labels of nodes with a single child are not repeated", {
+  Labels <- function(tree) tree[["node.label"]]
+  Read <- function(text) ape::read.tree(text = text)
+  
+  expect_equal(Labels(Preorder(Read("(((a,b)x,c)y)z;"))), c("z", "y", "x"))
+  expect_equal(Labels(Preorder(Read("((((a,b)w)x,c)y)z;"))),
+               c("z", "y", "x", "w"))
+  # Chains that lead to a leaf
+  expect_equal(Labels(Preorder(Read("(((c)C1)C2,(a,b)ab)r;"))),
+               c("r", "C2", "C1", "ab"))
+  oneLeaf <- structure(list(edge = cbind(4:2, c(1L, 4:3)), Nnode = 3L,
+                            tip.label = "a", node.label = c("A3", "A2", "A1")),
+                       class = "phylo")
+  expect_equal(Labels(Preorder(oneLeaf)), c("A3", "A2", "A1"))
+  
+  for (text in c("(((a,b)x,c)y)z;", "((((a,b)w)x,c)y)z;",
+                 "((((a)A1)A2,b)ab,((c,d)cd)CD,e)r;", "((a,b)ab,(c,d)cd)r;")) {
+    tree <- Read(text)
+    preordered <- Preorder(tree)
+    nEdge <- dim(tree[["edge"]])[[1]]
+    shuffled <- tree
+    shuffled[["edge"]] <- tree[["edge"]][nEdge:1, ]
+    attr(shuffled, "order") <- NULL
+    expect_equal(Preorder(shuffled), preordered, info = text)
+    expect_equal(sort(Labels(preordered)), sort(Labels(tree)), info = text)
+    
+    # Postorder() numbers nodes as Preorder() does
+    for (input in list(tree, preordered, shuffled)) {
+      expect_equal(Labels(Postorder(input)), Labels(preordered), info = text)
+      expect_equal(ape::write.tree(Preorder(Postorder(input))),
+                   ape::write.tree(preordered), info = text)
+    }
+  }
+  
+  # More nodes in the new tree than the old
+  expect_equal(node_label_order(cbind(c(3:5, 5L), c(4:5, 1:2)),
+                                cbind(c(3L, 4L, 4L), c(4L, 1L, 2L)), 2),
+               c(1, 2, NA))
+})

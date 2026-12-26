@@ -1,4 +1,4 @@
-# TreeTools 2.5.0.9006 (development) #
+# TreeTools 2.5.0.9010 (development) #
 
 ## Corrected edge lengths when rooting trees
 
@@ -12,7 +12,13 @@
     gave correct lengths for trees that were unrooted.
   - Path lengths between leaves no longer change when a tree is rooted. The
     new root is placed at the outgroup end of the edge that leads to it.
-- `RootOnNode()` no longer deletes the last leaf of a tree when unrooting on it.
+- `RootOnNode()` no longer deletes the last leaf of a tree when unrooting on it,
+  nor a leaf of a tree that has only two.
+- `RootTree()`, `RootOnNode()` and `root_on_node()` no longer return an invalid
+  tree if the root has a single child, as in `((a, b, c));`. The root and the
+  edge that leads from it are removed before the tree is rooted.
+  The C++ header `root_tree.h` is affected; packages that use this header will
+  benefit on recompiling.
 
 ## Corrected edge lengths when dropping leaves
 
@@ -50,9 +56,25 @@
 - `RootTree()`, `RootOnNode()`, `Preorder()`, `Postorder()`, `Cladewise()`,
   `Pruningwise()`, `ApePostorder()`, `EdgeAncestry()` and functions that depend
   on them now give an error, rather than looping forever or crashing, if the
-  edges of `tree` do not form a tree.
+  edges of `tree` do not form a tree, even if `tree` is marked as already being
+  in the requested order.
   Trees returned by `ape::unroot()` are affected if its input is in the order
   returned by `Preorder()`; use `UnrootTree()` instead.
+- `Preorder()` and `Postorder()` no longer repeat one node label in place of
+  another where a node has a single child.
+- `Pruningwise()` no longer returns an invalid tree, or crashes R by writing
+  past the end of its result, if the root has a single child.
+  Versions up to 2.5.0 are affected. `Cladewise()`, `ApePostorder()` and `Pruningwise()` accept trees with
+  as many internal nodes as leaves, such as `((a, b));`.
+- `RootTree()` roots an edge matrix just as it would the corresponding tree.
+  Previously, it gave an error if no clade contained the outgroup but not all
+  leaves; ignored `fallback`; and did not root on the one leaf omitted from
+  an outgroup.
+- `RoguePlot()` and `ArtificialExtinction()` recognize accented and other
+  non-English leaf names even if `tip` or `template` has a different encoding
+  from the trees or dataset, as may happen when they are read from different
+  files. Previously, `RoguePlot()` gave an error, and `ArtificialExtinction()`
+  could sample replacement tokens from the template itself.
 - `Subsplit()` retains leaf labels and split names when `splits` contains a
   single split, and returns an object of the correct dimensions when `tips`
   specifies a single leaf.
@@ -65,6 +87,11 @@
   excluded from, each split.
 - `MatrixToPhyDat()` uses the row names of `tokens` as leaf labels even if the
   row names themselves bear names, as when they are obtained using `unlist()`.
+- `ReadCharacters()`, `ReadAsPhyDat()` and `ReadNotes()` read an apostrophe that
+  is written as two within a quoted taxon name, so `'O''Brien'` becomes
+  `O'Brien`. Previously, the apostrophes were left doubled; if the name also
+  contained a space, reading failed, or the taxon was given incorrect character
+  states.
 - `ReadCharacters()`, `ReadTntCharacters()` and their `phyDat` equivalents warn
   when a taxon is listed again after all its characters have been read, and use
   its first entry.  Previously, later entries were dropped silently, or, if the

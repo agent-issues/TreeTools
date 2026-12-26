@@ -102,7 +102,8 @@ RoguePlot <- function(trees, tip, p = 1, plot = TRUE,
   }
   
   if (is.character(tip)) {
-    tip <- .FastMatch(tip, tipLabels)
+    # fastmatch does not equate labels with different encodings
+    tip <- match(tip, tipLabels)
   }
   
   keptTips <- c(tipLabels[-tip], dummyRoot)

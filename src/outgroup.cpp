@@ -9,7 +9,8 @@ using namespace Rcpp;
 // each node, and ends whether or not `edge` describes a tree.
 //
 // Returns the last common ancestor of `outgroup`; and the first node, counting
-// from the root, that has no member of `outgroup` below it.
+// from the root, that has no member of `outgroup` below it; and the number of
+// children of the root.
 // [[Rcpp::export]]
 IntegerVector outgroup_ancestor(const IntegerMatrix edge,
                                 const IntegerVector outgroup) {
@@ -30,11 +31,15 @@ IntegerVector outgroup_ancestor(const IntegerMatrix edge,
     }
     ++is_out[outgroup[i]];
   }
+  int root_children = 0;
   for (int i = n_edge; i--; ) {
     if (parent[i] < 1 || parent[i] > n_vert ||
         child[i] < 1 || child[i] > n_vert) {
       stop("Invalid tree: vertices must be numbered from 1 to "
            "(number of edges + 1)");
+    }
+    if (parent[i] == parent[0]) {
+      ++root_children;
     }
     n_below[parent[i]] += n_below[child[i]] + is_out[child[i]];
   }
@@ -51,5 +56,5 @@ IntegerVector outgroup_ancestor(const IntegerMatrix edge,
     ++unrelated;
   }
   
-  return IntegerVector::create(ancestor, unrelated);
+  return IntegerVector::create(ancestor, unrelated, root_children);
 }

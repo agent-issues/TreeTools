@@ -70,7 +70,8 @@ ArtificialExtinction.matrix <- function(dataset, subject, template,
     if (is.numeric(template)) {
       -template
     } else {
-      rownames(dataset)[!rownames(dataset) %fin% template]
+      # fastmatch does not equate labels with different encodings
+      rownames(dataset)[!rownames(dataset) %in% template]
     }
   }
 
