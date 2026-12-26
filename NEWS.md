@@ -1,4 +1,4 @@
-# TreeTools 2.5.0.9007 (development) #
+# TreeTools 2.5.0.9008 (development) #
 
 ## Corrected edge lengths when rooting trees
 
@@ -60,6 +60,8 @@
   in the requested order.
   Trees returned by `ape::unroot()` are affected if its input is in the order
   returned by `Preorder()`; use `UnrootTree()` instead.
+- `Preorder()` and `Postorder()` no longer repeat one node label in place of
+  another where a node has a single child.
 - `Pruningwise()` no longer returns an invalid tree if the root has a single
   child. `Cladewise()`, `ApePostorder()` and `Pruningwise()` accept trees with
   as many internal nodes as leaves, such as `((a, b));`.
