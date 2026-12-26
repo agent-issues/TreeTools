@@ -107,6 +107,16 @@ test_that("Unusual node labels are supported", {
   # Too few labels
   tree[["node.label"]] <- c("", "75")
   expect_equal(length(RootTree(tree, "a")[["node.label"]]), 5)
+  expect_equal(UnrootTree(tree)[["node.label"]], c("", "", "", "75"))
+  tree[["node.label"]] <- c(NA, 75)
+  expect_equal(UnrootTree(tree)[["node.label"]], c(NA, NA, NA, 75))
+  
+  # Factors
+  tree[["node.label"]] <- factor(c("", "75", "60", "90", "99"))
+  expect_equal(as.character(RootTree(tree, c("a", "b"))[["node.label"]]),
+               c(NA, "90", NA, "60", "99"))
+  expect_equal(as.character(UnrootTree(tree)[["node.label"]]),
+               c("", "60", "90", "99"))
   
   # Nodes with one child
   tree <- Rooted("((((a,b)),c),(d));")
@@ -132,4 +142,35 @@ test_that("Unusual node labels are supported", {
                "Invalid tree")
   expect_error(split_label_order(cbind(3L, 1L), cbind(3L, 1L), 2, TRUE),
                "`n_tip`")
+  expect_error(split_label_order(cbind(3L, 1:2), cbind(3L, 1:2), 2, 1),
+               "`labels` must be")
+  # Node 5 has no children
+  noChild <- cbind(c(4L, 4L, 4L, 4L), c(1:3, 5L))
+  expect_error(split_label_order(noChild, noChild, 3, c("a", "b")),
+               "Invalid tree")
+})
+
+test_that("Labels don't depend on the order of edges or numbering of nodes", {
+  set.seed(1)
+  for (nTip in c(5, 12, 40)) {
+    tree <- Preorder(CollapseNode(RandomTree(nTip, root = TRUE), nTip + 3))
+    nNode <- tree[["Nnode"]]
+    tree[["node.label"]] <- paste0("n", seq_len(nNode))
+    
+    newNumber <- c(1L, 1L + sample(nNode - 1L))
+    shuffled <- tree
+    shuffled[["edge"]][] <- c(seq_len(nTip), nTip + newNumber)[tree[["edge"]]]
+    shuffled[["edge"]] <- shuffled[["edge"]][sample(nrow(tree[["edge"]])), ]
+    shuffled[["node.label"]][newNumber] <- tree[["node.label"]]
+    attr(shuffled, "order") <- NULL
+    
+    for (tip in seq_len(nTip)) {
+      rooted <- RootTree(tree, tip)
+      expect_equal(RootTree(shuffled, tip), rooted)
+      before <- LabelledSplits(tree)
+      after <- LabelledSplits(rooted)
+      expect_equal(unname(after), unname(before[names(after)]))
+    }
+    expect_equal(UnrootTree(shuffled), UnrootTree(tree))
+  }
 })

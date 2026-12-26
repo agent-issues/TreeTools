@@ -311,16 +311,16 @@ BEGIN_RCPP
 END_RCPP
 }
 // split_label_order
-IntegerVector split_label_order(const IntegerMatrix new_edge, const IntegerMatrix old_edge, const int n_tip, const LogicalVector has_label);
-RcppExport SEXP _TreeTools_split_label_order(SEXP new_edgeSEXP, SEXP old_edgeSEXP, SEXP n_tipSEXP, SEXP has_labelSEXP) {
+IntegerVector split_label_order(const IntegerMatrix new_edge, const IntegerMatrix old_edge, const int n_tip, const RObject labels);
+RcppExport SEXP _TreeTools_split_label_order(SEXP new_edgeSEXP, SEXP old_edgeSEXP, SEXP n_tipSEXP, SEXP labelsSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const IntegerMatrix >::type new_edge(new_edgeSEXP);
     Rcpp::traits::input_parameter< const IntegerMatrix >::type old_edge(old_edgeSEXP);
     Rcpp::traits::input_parameter< const int >::type n_tip(n_tipSEXP);
-    Rcpp::traits::input_parameter< const LogicalVector >::type has_label(has_labelSEXP);
-    rcpp_result_gen = Rcpp::wrap(split_label_order(new_edge, old_edge, n_tip, has_label));
+    Rcpp::traits::input_parameter< const RObject >::type labels(labelsSEXP);
+    rcpp_result_gen = Rcpp::wrap(split_label_order(new_edge, old_edge, n_tip, labels));
     return rcpp_result_gen;
 END_RCPP
 }

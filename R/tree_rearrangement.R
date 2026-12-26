@@ -103,7 +103,7 @@ RootTree <- function(tree, outgroupTips, fallback = NULL) {
 
 # Is each label something other than an empty string or NA?
 .HasLabel <- function(labels) {
-  !is.na(labels) & nzchar(labels)
+  !is.na(labels) & nzchar(as.character(labels))
 }
 
 # Labels for the nodes of `new`, produced by moving the root of `old`, such that
@@ -112,8 +112,10 @@ RootTree <- function(tree, outgroupTips, fallback = NULL) {
   labels <- old[["node.label"]]
   oldEdge <- old[["edge"]]
   nTip <- dim(oldEdge)[[1]] + 1L - old[["Nnode"]]
-  ret <- labels[split_label_order(new[["edge"]], oldEdge, nTip,
-                                  .HasLabel(labels))]
+  ret <- labels[split_label_order(
+    new[["edge"]], oldEdge, nTip,
+    if (is.character(labels)) labels else .HasLabel(labels)
+  )]
   if (is.character(ret)) {
     ret[is.na(ret)] <- ""
   }
@@ -133,10 +135,9 @@ RootTree.phylo <- function(tree, outgroupTips, fallback = NULL) {
   if (length(outgroupTips) == 1L
       && nTip > 2L
       && isTRUE(outgroupTips > 0 && outgroupTips <= nTip)
-      && is.null(tree[["node.label"]])
       && is.null(attr(tree, "suborder"))) {
-    # C++ will put edges into preorder. There are no node labels to update.
-    return(.Call(`_TreeTools_root_on_node`, tree, outgroupTips))
+    # root_on_node() will put edges into preorder
+    return(root_on_node(tree, outgroupTips))
   }
   tree <- Preorder(tree)
   if (length(outgroupTips) == 0) {
@@ -444,6 +445,14 @@ UnrootTree.phylo <- function(tree) {
   if (!is.null(labels)) {
     # The remaining node marks the same split as the node deleted
     nTip <- rootNode - 1L
+    if (length(labels) <= tree[["Nnode"]]) {
+      # Too few labels: treat other nodes as unlabelled
+      isText <- is.character(labels)
+      length(labels) <- tree[["Nnode"]] + 1L
+      if (isText) {
+        labels[is.na(labels)] <- ""
+      }
+    }
     lost <- labels[[deletedNode - nTip]]
     if (length(keptNode) && keptNode > nTip) {
       kept <- keptNode - nTip
