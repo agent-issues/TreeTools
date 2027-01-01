@@ -106,6 +106,10 @@ RenumberEdges <- function(parent, child) {
 #' Its output is guaranteed to be identical for any tree of an equivalent
 #' leaf labelling (see `RenumberTips()`) and topology,
 #' allowing unique trees to be detected by comparing sorted edge matrices alone.
+#' A tree that is marked as being in preorder (`attr(tree, "order")`) is
+#' nevertheless renumbered if its nodes or edges do not follow this sequence,
+#' as may be the case if it has been modified, perhaps using [`CollapseNode()`]
+#' or [`DropTip()`].
 #'
 #' Nodes and edges in a preorder tree are numbered starting from the deepest
 #' node.
@@ -461,12 +465,16 @@ Preorder <- function(tree, topologyOnly = FALSE) UseMethod("Preorder")
 #' @export
 Preorder.phylo <- function(tree, topologyOnly = FALSE) {
   startOrder <- attr(tree, "order")
-  if (length(startOrder) && startOrder == "preorder") {
-    # length(x) is twice as fast as !is.null(x)
-    .Call(`_TreeTools_check_edges`, tree[["edge"]])
+  edge <- tree[["edge"]]
+  # length(x) is twice as fast as !is.null(x)
+  markedPreorder <- length(startOrder) && startOrder == "preorder"
+  if (markedPreorder && .Call(`_TreeTools_is_preorder`, edge)) {
     tree
   } else {
-    edge <- tree[["edge"]]
+    if (markedPreorder) {
+      # Edges may be out of sequence, but must still form a tree
+      .Call(`_TreeTools_check_edges`, edge)
+    }
     parent <- edge[, 1]
     child <- edge[, 2]
     if (topologyOnly) {

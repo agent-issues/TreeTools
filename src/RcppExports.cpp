@@ -83,6 +83,16 @@ BEGIN_RCPP
     return R_NilValue;
 END_RCPP
 }
+// is_preorder
+bool is_preorder(const IntegerMatrix edge);
+RcppExport SEXP _TreeTools_is_preorder(SEXP edgeSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< const IntegerMatrix >::type edge(edgeSEXP);
+    rcpp_result_gen = Rcpp::wrap(is_preorder(edge));
+    return rcpp_result_gen;
+END_RCPP
+}
 // as_newick
 CharacterVector as_newick(const IntegerMatrix edge);
 RcppExport SEXP _TreeTools_as_newick(SEXP edgeSEXP) {
@@ -666,6 +676,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_TreeTools_ape_neworder_phylo", (DL_FUNC) &_TreeTools_ape_neworder_phylo, 5},
     {"_TreeTools_ape_neworder_pruningwise", (DL_FUNC) &_TreeTools_ape_neworder_pruningwise, 5},
     {"_TreeTools_check_edges", (DL_FUNC) &_TreeTools_check_edges, 1},
+    {"_TreeTools_is_preorder", (DL_FUNC) &_TreeTools_is_preorder, 1},
     {"_TreeTools_as_newick", (DL_FUNC) &_TreeTools_as_newick, 1},
     {"_TreeTools_split_frequencies", (DL_FUNC) &_TreeTools_split_frequencies, 2},
     {"_TreeTools_consensus_tree", (DL_FUNC) &_TreeTools_consensus_tree, 3},

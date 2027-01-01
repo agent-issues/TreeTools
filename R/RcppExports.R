@@ -25,6 +25,10 @@ check_edges <- function(edge) {
     invisible(.Call(`_TreeTools_check_edges`, edge))
 }
 
+is_preorder <- function(edge) {
+    .Call(`_TreeTools_is_preorder`, edge)
+}
+
 as_newick <- function(edge) {
     .Call(`_TreeTools_as_newick`, edge)
 }

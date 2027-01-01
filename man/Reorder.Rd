@@ -188,6 +188,10 @@ in any sequence, and edges may be listed in any order in the input tree.
 Its output is guaranteed to be identical for any tree of an equivalent
 leaf labelling (see \code{RenumberTips()}) and topology,
 allowing unique trees to be detected by comparing sorted edge matrices alone.
+A tree that is marked as being in preorder (\code{attr(tree, "order")}) is
+nevertheless renumbered if its nodes or edges do not follow this sequence,
+as may be the case if it has been modified, perhaps using \code{\link[=CollapseNode]{CollapseNode()}}
+or \code{\link[=DropTip]{DropTip()}}.
 
 Nodes and edges in a preorder tree are numbered starting from the deepest
 node.

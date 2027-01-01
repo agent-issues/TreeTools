@@ -176,3 +176,24 @@ test_that("AddTipEverywhere() with tiny trees", {
                AddTipEverywhere(structure(list(tip.label = character(0)),
                                           class = "phylo")))
 })
+
+test_that("AddTip() supports trees in any order", {
+  tree <- as.phylo(1234, 9)
+  for (Reorder in list(Postorder, ApePostorder, Pruningwise, TntOrder,
+                       Cladewise)) {
+    reordered <- Reorder(tree)
+    unmarked <- reordered
+    attributes(unmarked)[c("order", "suborder")] <- NULL
+    # Nodes may be numbered differently, so specify only the root and leaves
+    for (where in 0:9) {
+      added <- AddTip(reordered, where, "new")
+      # Marked with an obsolete order, this could crash R
+      expect_equal(Preorder(added)[["edge"]],
+                   Preorder(AddTip(tree, where, "new"))[["edge"]])
+      expect_equal(
+        sort(unname(as.character(as.Splits(added)))),
+        sort(unname(as.character(as.Splits(AddTip(unmarked, where, "new")))))
+      )
+    }
+  }
+})

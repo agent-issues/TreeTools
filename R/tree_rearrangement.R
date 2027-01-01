@@ -464,7 +464,12 @@ UnrootTree.phylo <- function(tree) {
   }
 
   # Return:
-  tree
+  if (deleted == 1L) {
+    # Children of the deleted node may belong after its sibling
+    Preorder(tree)
+  } else {
+    tree
+  }
 }
 
 #' @export
@@ -495,6 +500,7 @@ UnrootTree.NULL <- function(tree) NULL
 #' corresponding to `tree` with the specified nodes or edges collapsed.
 #' The length of each dropped edge will (naively) be added to each descendant
 #' edge.
+#' Use [`Preorder()`] to number nodes and edges consistently.
 #'
 #' @examples
 #' oldPar <- par(mfrow = c(3, 1), mar = rep(0.5, 4))
@@ -578,6 +584,18 @@ CollapseNode.phylo <- function(tree, nodes) {
 
   # TODO Renumber nodes sequentially
   # TODO Re-write this in C++.
+  .ForgetEdgeOrder(tree)
+}
+
+# Once nodes have been added or removed, each edge in a cladewise tree (or one
+# marked as preorder) will still precede its descendants.
+# Other edge orders may no longer hold, so should not be relied upon.
+.ForgetEdgeOrder <- function(tree) {
+  treeOrder <- attr(tree, "order")
+  if (length(treeOrder) && !treeOrder[[1]] %in% c("preorder", "cladewise")) {
+    attr(tree, "order") <- NULL
+    attr(tree, "suborder") <- NULL
+  }
   tree
 }
 

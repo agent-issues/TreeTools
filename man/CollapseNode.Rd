@@ -26,6 +26,7 @@ to view numbers on a plotted tree.)}
 corresponding to \code{tree} with the specified nodes or edges collapsed.
 The length of each dropped edge will (naively) be added to each descendant
 edge.
+Use \code{\link[=Preorder]{Preorder()}} to number nodes and edges consistently.
 }
 \description{
 Collapses specified nodes or edges on a phylogenetic tree, resulting in

@@ -561,11 +561,11 @@ test_that("Trees that claim to be in order are checked", {
 test_that("Valid trees in the requested order are returned unchanged", {
   # Nodes need not be numbered below their descendants
   edge <- cbind(c(5L, 7L, 7L, 6L, 6L, 5L), c(7L, 1L, 6L, 2L, 3L, 4L))
-  for (order in c("preorder", "cladewise", "postorder", "pruningwise")) {
+  for (order in c("cladewise", "postorder", "pruningwise")) {
     tree <- structure(list(edge = edge, Nnode = 3L, tip.label = letters[1:4]),
                       class = "phylo", order = order)
-    Fn <- switch(order, preorder = Preorder, cladewise = Cladewise,
-                 postorder = Postorder, pruningwise = Pruningwise)
+    Fn <- switch(order, cladewise = Cladewise, postorder = Postorder,
+                 pruningwise = Pruningwise)
     expect_identical(Fn(tree), tree)
   }
   for (tree in list(SingleTaxonTree("a"), StarTree(3), BalancedTree(9))) {
@@ -640,4 +640,90 @@ test_that("Labels of nodes with a single child are not repeated", {
   expect_equal(node_label_order(cbind(c(3:5, 5L), c(4:5, 1:2)),
                                 cbind(c(3L, 4L, 4L), c(4L, 1L, 2L)), 2),
                c(1, 2, NA))
+})
+
+test_that("is_preorder() recognizes preorder", {
+  Shuffle <- function(edge) {
+    edge <- edge[sample.int(dim(edge)[[1]]), , drop = FALSE]
+    nodes <- sort(unique(edge[, 1]))[-1]
+    swap <- seq_len(max(edge))
+    swap[nodes] <- nodes[sample.int(length(nodes))]
+    matrix(swap[edge], ncol = 2)
+  }
+  
+  set.seed(1)
+  for (nTip in c(2:6, 12, 40)) for (i in 1:5) {
+    tree <- RandomTree(nTip, root = i %% 2 == 0)
+    edge <- RenumberTree(tree[["edge"]][, 1], tree[["edge"]][, 2])
+    expect_true(is_preorder(edge))
+    shuffled <- Shuffle(edge)
+    expect_equal(is_preorder(shuffled), identical(shuffled, edge))
+    # Changing one entry usually means that edges do not describe a tree
+    for (j in seq_along(edge)) {
+      broken <- edge
+      broken[[j]] <- sample(c(-1L, 0L, NA, seq_len(max(edge) + 1L)), 1)
+      # If `broken` is not a tree, RenumberTree() gives an error
+      expected <- tryCatch(RenumberTree(broken[, 1], broken[, 2]),
+                           error = function(e) NULL)
+      expect_equal(is_preorder(broken), identical(broken, expected))
+    }
+  }
+  
+  # Siblings out of sequence
+  expect_false(is_preorder(cbind(c(4L, 5L, 5L, 4L), c(5L, 2L, 3L, 1L))))
+  expect_false(is_preorder(cbind(c(4L, 4L, 4L), c(1L, 3L, 2L))))
+  # Returning to a clade after leaving it
+  expect_false(is_preorder(cbind(c(5L, 6L, 5L, 6L, 5L), c(6L, 1L, 2L, 3L, 4L))))
+  # Nodes with no children
+  expect_false(is_preorder(cbind(c(3L, 3L, 3L), c(1L, 4L, 2L))))
+  expect_false(is_preorder(cbind(c(3L, 3L, 3L), c(1L, 2L, 4L))))
+  # Nodes with one child
+  expect_true(is_preorder(cbind(c(3L, 4L, 4L), c(4L, 1L, 2L))))
+  expect_true(is_preorder(cbind(2L, 1L)))
+  # No edges
+  expect_true(is_preorder(matrix(0L, 0, 2)))
+  expect_error(is_preorder(matrix(1:3, 1)), "two columns")
+})
+
+test_that("Preorder() numbers modified trees consistently", {
+  Unmarked <- function(tree) {
+    attr(tree, "order") <- NULL
+    tree
+  }
+  ExpectStandard <- function(tree) {
+    reordered <- Preorder(tree)
+    expect_true(is_preorder(reordered[["edge"]]))
+    expect_equal(reordered, Preorder(Unmarked(tree)))
+    expect_identical(Preorder(reordered), reordered)
+  }
+  
+  # Collapsing node 7 places leaves 1 and 4 alongside leaf 2 and its sister
+  tree <- Preorder(ape::read.tree(text = "((a:1, d:2)x:3, (b:4, c:5)y:6)z;"))
+  tree <- RenumberTips(tree, letters[1:4])
+  tree <- CollapseNode(Preorder(tree), 6)
+  expect_false(is_preorder(tree[["edge"]]))
+  ordered <- Preorder(tree)
+  expect_equal(ordered[["edge"]],
+               cbind(c(5, 5, 6, 6, 5), c(1, 6, 2, 3, 4)))
+  expect_equal(ordered[["edge.length"]], c(4, 6, 4, 5, 5))
+  expect_equal(ordered[["node.label"]], c("z", "y"))
+  expect_equal(TopologyOnly(tree)[["edge"]], ordered[["edge"]])
+  expect_null(Preorder(tree, topologyOnly = TRUE)[["edge.length"]])
+  
+  set.seed(1)
+  for (nTip in c(5, 8, 20)) for (i in 1:10) {
+    tree <- RandomTree(nTip, root = TRUE)
+    nEdge <- dim(tree[["edge"]])[[1]]
+    tree[["edge.length"]] <- as.numeric(seq_len(nEdge))
+    tree[["node.label"]] <- paste0("n", seq_len(tree[["Nnode"]]))
+    ExpectStandard(CollapseNode(tree, nTip + 3))
+    ExpectStandard(UnrootTree(tree))
+    ExpectStandard(DropTip(tree, 1))
+    ExpectStandard(KeepTip(tree, 2:4))
+    ExpectStandard(KeepTipPreorder(tree, seq_len(nTip) > 1))
+    ExpectStandard(Subtree(tree, nTip + 2))
+    ExpectStandard(AddTip(tree, 1))
+  }
+  ExpectStandard(YuleTree(12))
+  ExpectStandard(RandomTree(12, root = TRUE, nodes = 6))
 })

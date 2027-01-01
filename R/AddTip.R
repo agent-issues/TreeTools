@@ -112,7 +112,7 @@ AddTip <- function(tree,
   
   switch(case, { # case = 1 -> y is bound on the root of x
     if (addingNode) {
-      treeEdge <- rbind(c(nextNode, treeEdge[[1]]),
+      treeEdge <- rbind(c(nextNode, rootNode),
                         treeEdge,
                         c(nextNode, newTipNumber))
     } else {
@@ -218,7 +218,7 @@ AddTip <- function(tree,
   }
   
   # Return:
-  tree
+  .ForgetEdgeOrder(tree)
 }
 
 #' @rdname AddTip

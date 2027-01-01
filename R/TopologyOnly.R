@@ -18,11 +18,8 @@ TopologyOnly.phylo <- function(tree) {
                         tip.label = tree[["tip.label"]]),
                    order = startOrder,
                    class = "phylo")
-  if (length(startOrder) && startOrder == "preorder") {
-    ret
-  } else {
-    Preorder(ret)
-  }
+  # Returns immediately if `tree` is already in preorder
+  Preorder(ret)
 }
 
 #' @export

@@ -320,6 +320,35 @@ test_that("CollapseNode() works", {
   expect_error(CollapseEdge(tree, 9))
 })
 
+test_that("UnrootTree() returns trees in preorder", {
+  # The sister of leaf `b` belongs between leaves `a` and `c`
+  tree <- structure(list(edge = cbind(c(5L, 6L, 6L, 5L, 7L, 7L),
+                                      c(6L, 1L, 3L, 7L, 2L, 4L)),
+                         edge.length = c(1, 2, 4, 8, 16, 32),
+                         node.label = c("root", "ac", "bd"),
+                         Nnode = 3L, tip.label = letters[1:4]),
+                    class = "phylo", order = "preorder")
+  unrooted <- UnrootTree(tree)
+  expect_equal(unrooted[["edge"]], cbind(c(5, 5, 6, 6, 5), c(1, 6, 2, 4, 3)))
+  expect_equal(unrooted[["edge.length"]], c(2, 9, 16, 32, 4))
+  expect_equal(unrooted[["node.label"]], c("root", "bd"))
+})
+
+test_that("CollapseNode() does not mark edges with an obsolete order", {
+  Siblings <- function(tree) rle(tree[["edge"]][, 1])[["values"]]
+  tree <- BalancedTree(8)
+  expect_equal(attr(CollapseNode(Preorder(tree), 11), "order"), "preorder")
+  expect_equal(attr(CollapseNode(Cladewise(tree), 11), "order"), "cladewise")
+  
+  for (Reorder in list(Postorder, ApePostorder, Pruningwise, TntOrder)) {
+    collapsed <- CollapseNode(Reorder(tree), 11)
+    expect_null(attr(collapsed, "order"))
+    expect_null(attr(collapsed, "suborder"))
+    # Siblings must be adjacent for ape to plot nodes in the correct position
+    expect_equal(anyDuplicated(Siblings(ApePostorder(collapsed))), 0)
+  }
+})
+
 test_that("CollapseNode() handles node labels", {
   bal6 <- BalancedTree(6)
   startLabels <- paste("Node", 7:11)

@@ -236,3 +236,81 @@ void check_edges(const IntegerMatrix edge) {
   check_tree(IntegerVector::create(n_tip), parent, child,
              IntegerVector::create(n_edge));
 }
+
+// Are edges and nodes numbered exactly as preorder_edges_and_nodes() would
+// number them?  Trees may be marked as being in preorder when they are not: if
+// a tree is modified without being renumbered, for example, edges will still
+// precede their descendants, but siblings may not be listed in sequence.
+//
+// Returns true only if `edge` is a valid tree.
+// [[Rcpp::export(rng = false)]]
+bool is_preorder(const IntegerMatrix edge) {
+  const int n_edge = edge.nrow();
+  if (edge.ncol() != 2) {
+    stop("`edge` must have two columns");
+  }
+  if (!n_edge) {
+    return true;
+  }
+  const int* parent = edge.begin();
+  const int* child = parent + n_edge;
+  const int root = parent[0];
+  const int n_tip = root - 1;
+  if (n_tip < 1 || n_tip > n_edge) {
+    return false;
+  }
+  const int n_node = n_edge + 1 - n_tip;
+  
+  // Nodes are numbered from zero at the root; leaves, from one.
+  std::vector<int> parent_of(n_node);
+  std::vector<char> seen(n_tip + 1);
+  int last_node = 0;
+  int at = 0; // Node whose children are being listed
+  for (int i = 0; i != n_edge; ++i) {
+    const int pa = parent[i] - root;
+    const int ch = child[i];
+    if (pa != at) {
+      // `at` has no more children: return to an ancestor.
+      // A node with no children must not be left behind.
+      if (pa < 0 || child[i - 1] >= root) {
+        return false;
+      }
+      while (at > pa) {
+        at = parent_of[at];
+      }
+      if (at != pa) {
+        return false;
+      }
+    }
+    if (ch >= root) {
+      if (ch - root != ++last_node || last_node == n_node) {
+        return false;
+      }
+      parent_of[last_node] = at;
+      at = last_node;
+    } else {
+      if (ch < 1 || seen[ch]) {
+        return false;
+      }
+      seen[ch] = 1;
+    }
+  }
+  if (last_node != n_node - 1 || child[n_edge - 1] >= root) {
+    return false;
+  }
+  
+  // Siblings must be listed in order of their lowest-numbered leaf.
+  // In reverse, each must therefore contain a lower leaf than those before it.
+  std::vector<int>& lowest = parent_of;
+  std::fill(lowest.begin(), lowest.end(), root);
+  for (int i = n_edge; i--; ) {
+    const int ch = child[i];
+    const int leaf = ch < root ? ch : lowest[ch - root];
+    int& lowest_sibling = lowest[parent[i] - root];
+    if (leaf >= lowest_sibling) {
+      return false;
+    }
+    lowest_sibling = leaf;
+  }
+  return true;
+}
