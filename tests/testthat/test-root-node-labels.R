@@ -153,7 +153,10 @@ test_that("Unusual node labels are supported", {
 test_that("Labels don't depend on the order of edges or numbering of nodes", {
   set.seed(1)
   for (nTip in c(5, 12, 40)) {
-    tree <- Preorder(CollapseNode(RandomTree(nTip, root = TRUE), nTip + 3))
+    tree <- CollapseNode(RandomTree(nTip, root = TRUE), nTip + 3)
+    # CollapseNode() may retain this attribute when nodes are not in preorder
+    attr(tree, "order") <- NULL
+    tree <- Preorder(tree)
     nNode <- tree[["Nnode"]]
     tree[["node.label"]] <- paste0("n", seq_len(nNode))
     
