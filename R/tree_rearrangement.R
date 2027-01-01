@@ -24,11 +24,21 @@
 #'
 #' @return `RootTree()` returns a tree of class `phylo`, rooted on the smallest
 #' clade that contains the specified tips, with edges and nodes numbered in
-#' preorder. Node labels are not retained.
+#' preorder.
 #' If the tree has edge lengths, path lengths between leaves are unchanged:
 #' the new root is placed at the outgroup end of the edge that leads to it.
 #' If the root of `tree` has a single child, the root and the edge that leads
 #' from it are removed before the tree is rooted.
+#'
+#' `RootTree()`, `RootOnNode()` and `UnrootTree()` keep each node label with the
+#' split that it marks, as befits measures of split support.  Labels thus move
+#' to a different node where the root has moved from one side of a split to the
+#' other, so labels that name clades should be checked.
+#' The label of the root stays at the root.
+#' New nodes are unlabelled, as is one of the two nodes below a new root,
+#' as both mark the same split. If both nodes below the original root
+#' bear a label, but only one node now marks this split, then it retains
+#' its own label.
 #'
 #' @examples
 #' tree <- PectinateTree(8)
@@ -86,8 +96,30 @@ RootTree <- function(tree, outgroupTips, fallback = NULL) {
   tree[["Nnode"]] <- tree[["Nnode"]] - stem
   # Subsetting NULL returns NULL
   tree[["edge.length"]] <- tree[["edge.length"]][-seq_len(stem)]
-  tree[["node.label"]] <- tree[["node.label"]][-seq_len(stem)]
+  # Keep the label of the root
+  tree[["node.label"]] <- tree[["node.label"]][-(1L + seq_len(stem))]
   tree
+}
+
+# Is each label something other than an empty string or NA?
+.HasLabel <- function(labels) {
+  !is.na(labels) & nzchar(as.character(labels))
+}
+
+# Labels for the nodes of `new`, produced by moving the root of `old`, such that
+# each label marks the same split in each tree.
+.SplitLabels <- function(new, old) {
+  labels <- old[["node.label"]]
+  oldEdge <- old[["edge"]]
+  nTip <- dim(oldEdge)[[1]] + 1L - old[["Nnode"]]
+  ret <- labels[split_label_order(
+    new[["edge"]], oldEdge, nTip,
+    if (is.character(labels)) labels else .HasLabel(labels)
+  )]
+  if (is.character(ret)) {
+    ret[is.na(ret)] <- ""
+  }
+  ret
 }
 
 #' @export
@@ -103,7 +135,6 @@ RootTree.phylo <- function(tree, outgroupTips, fallback = NULL) {
   if (length(outgroupTips) == 1L
       && nTip > 2L
       && isTRUE(outgroupTips > 0 && outgroupTips <= nTip)
-      && is.null(tree[["node.label"]])
       && is.null(attr(tree, "suborder"))) {
     # root_on_node() will put edges into preorder
     return(root_on_node(tree, outgroupTips))
@@ -200,6 +231,18 @@ RootOnNode <- function(tree, node, resolveRoot = FALSE) {
 
 #' @export
 RootOnNode.phylo <- function(tree, node, resolveRoot = FALSE) {
+  if (is.null(tree[["node.label"]])) {
+    .RootOnNode(tree, node, resolveRoot)
+  } else {
+    unlabelled <- tree
+    unlabelled[["node.label"]] <- NULL
+    rooted <- .RootOnNode(unlabelled, node, resolveRoot)
+    rooted[["node.label"]] <- .SplitLabels(rooted, tree)
+    rooted
+  }
+}
+
+.RootOnNode <- function(tree, node, resolveRoot) {
   edge <- tree[["edge"]]
   parent <- edge[, 1]
   child <- edge[, 2]
@@ -233,7 +276,7 @@ RootOnNode.phylo <- function(tree, node, resolveRoot = FALSE) {
       tree[["edge.length"]] <- weight[!rootEdges]
     }
     attr(tree, "order") <- NULL
-    return(RootOnNode(tree, Renumber(node), resolveRoot))
+    return(.RootOnNode(tree, Renumber(node), resolveRoot))
   }
   rooted <- nRootEdges == 2L
 
@@ -337,7 +380,7 @@ RootOnNode.phylo <- function(tree, node, resolveRoot = FALSE) {
     if (rooted && !resolveRoot) {
       UnrootTree(tree)
     } else if (!rooted && resolveRoot) {
-      RootOnNode(tree, max(child[rootEdges]), resolveRoot = TRUE)
+      .RootOnNode(tree, max(child[rootEdges]), resolveRoot = TRUE)
     } else {
       Preorder(tree)
     }
@@ -386,6 +429,8 @@ UnrootTree.phylo <- function(tree) {
     deleted <- 1L
     weightTo <- 1L + which(rootEdge2)
   }
+  deletedNode <- edge[deleted, 2]
+  keptNode <- edge[weightTo, 2]
   renumber <- edge > rootNode
   edge[renumber] <- edge[renumber] - 1L
   tree[["edge"]] <- edge[-deleted, ]
@@ -394,6 +439,28 @@ UnrootTree.phylo <- function(tree) {
   if (!is.null(weight)) {
     weight[weightTo] <- weight[weightTo] + weight[deleted]
     tree[["edge.length"]] <- weight[-deleted]
+  }
+
+  labels <- tree[["node.label"]]
+  if (!is.null(labels)) {
+    # The remaining node marks the same split as the node deleted
+    nTip <- rootNode - 1L
+    if (length(labels) <= tree[["Nnode"]]) {
+      # Too few labels: treat other nodes as unlabelled
+      isText <- is.character(labels)
+      length(labels) <- tree[["Nnode"]] + 1L
+      if (isText) {
+        labels[is.na(labels)] <- ""
+      }
+    }
+    lost <- labels[[deletedNode - nTip]]
+    if (length(keptNode) && keptNode > nTip) {
+      kept <- keptNode - nTip
+      if (.HasLabel(lost) && !.HasLabel(labels[[kept]])) {
+        labels[[kept]] <- lost
+      }
+    }
+    tree[["node.label"]] <- labels[-(deletedNode - nTip)]
   }
 
   # Return:

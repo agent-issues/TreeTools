@@ -25,11 +25,16 @@ root_binary <- function(edge, outgroup) {
 #' @param outgroup Integer specifying index of leaf or node to set as the
 #' outgroup.
 #' @returns `root_on_node()` returns `phy` rooted on the specified node, in
-#' preorder, with nodes renumbered accordingly.
+#' preorder, with nodes renumbered accordingly. Any `node.label` entry is
+#' updated as described in [`RootTree()`].
 #' 
 #' @template MRS
 #' @export
 #' @keywords internal
 root_on_node <- function(phy, outgroup) {
-  .Call(`_TreeTools_root_on_node`, phy, outgroup)
+  rooted <- .Call(`_TreeTools_root_on_node`, phy, outgroup)
+  if (!is.null(phy[["node.label"]])) {
+    rooted[["node.label"]] <- .SplitLabels(rooted, phy)
+  }
+  rooted
 }

@@ -38,11 +38,21 @@ tips is smaller than \code{tree}.}
 \value{
 \code{RootTree()} returns a tree of class \code{phylo}, rooted on the smallest
 clade that contains the specified tips, with edges and nodes numbered in
-preorder. Node labels are not retained.
+preorder.
 If the tree has edge lengths, path lengths between leaves are unchanged:
 the new root is placed at the outgroup end of the edge that leads to it.
 If the root of \code{tree} has a single child, the root and the edge that leads
 from it are removed before the tree is rooted.
+
+\code{RootTree()}, \code{RootOnNode()} and \code{UnrootTree()} keep each node label with the
+split that it marks, as befits measures of split support.  Labels thus move
+to a different node where the root has moved from one side of a split to the
+other, so labels that name clades should be checked.
+The label of the root stays at the root.
+New nodes are unlabelled, as is one of the two nodes below a new root,
+as both mark the same split. If both nodes below the original root
+bear a label, but only one node now marks this split, then it retains
+its own label.
 
 \code{RootOnNode()} returns a tree of class \code{phylo}, rooted on the
 requested \code{node} and ordered in \code{\link{Preorder}}.
